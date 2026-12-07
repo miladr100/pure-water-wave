@@ -3,7 +3,7 @@ import { Types } from "mongoose";
 
 import { isObjectId, jsonError, serverError } from "@/lib/academy/http";
 import { isIsoDay } from "@/lib/hj/dates";
-import { convidadoRow, equipeLookup, guestsOf, membersInScope, usersById, type ConvidadoDoc } from "@/lib/hj/data";
+import { convidadoRow, equipeLookup, guestsOf, membersInScope, podeGerirConvidado, responsaveisPossiveis, usersById, type ConvidadoDoc } from "@/lib/hj/data";
 import { ultimasDosMembros } from "@/lib/hj/orientacoes";
 import { CONVIDADO_ETAPAS, type ConvidadoBody, type ConvidadoRow } from "@/lib/hj/types";
 import { HjAcontecimento, HjConvidado } from "@/models/hj-convidado";
@@ -11,7 +11,7 @@ import { HjAcontecimento, HjConvidado } from "@/models/hj-convidado";
 import { intField, panelContext, textField } from "../_lib/context";
 
 // GET: the guests the person follows — their own, plus their team's as
-// captain, their teams' as educator, everyone's as administrator.
+// captain (RM or testimony team), their teams' as educator, everyone's as administrator.
 // `?escopo=meus` keeps only their own. Also the person's own meta interna.
 export async function GET(request: Request) {
   try {
@@ -31,7 +31,9 @@ export async function GET(request: Request) {
     const convidados: ConvidadoRow[] = guests.map((guest) => convidadoRow(guest, users, lookup, context.hoje));
     // the person's own meta interna, shown above the guests during the drive (Victor, 23/11/2026)
     const metaInterna = (await ultimasDosMembros([context.user._id])).get(context.user._id.toString()) ?? null;
-    return NextResponse.json({ convidados, escopo: escopo === "meus" ? "meus" : "todos", metaInterna });
+    // who a new guest may be filed under: the captain's team, the educator's teams
+    const responsaveis = await responsaveisPossiveis(context, equipes);
+    return NextResponse.json({ convidados, escopo: escopo === "meus" ? "meus" : "todos", metaInterna, responsaveis });
   } catch (error) {
     return serverError("Erro ao listar convidados", error, "Não foi possível carregar os convidados");
   }
@@ -58,8 +60,8 @@ export async function POST(request: Request) {
       return jsonError("Responsável inválido", 400, { code: "INVALID_OWNER" });
     }
     if (body.responsavelId && body.responsavelId !== context.user._id.toString()) {
-      const { ids } = await membersInScope(context);
-      if (!ids.has(body.responsavelId)) {
+      const { ids, equipes } = await membersInScope(context);
+      if (!ids.has(body.responsavelId) || !podeGerirConvidado(context, body.responsavelId, equipes)) {
         return jsonError("Esse membro não está nas suas equipes", 404, { code: "OUTSIDE_SCOPE" });
       }
       responsavelId = new Types.ObjectId(body.responsavelId);

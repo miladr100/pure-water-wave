@@ -4,8 +4,8 @@ import { serverError } from "@/lib/academy/http";
 import { AreasTree, type AreaDoc } from "@/lib/hj/areas";
 import { activeProject, convidadoRow, equipeLookup, guestsOf, projetoResumo, usersById, type EquipeDoc, type ProjetoDoc } from "@/lib/hj/data";
 import { CONVIDADO_ETAPAS, type ConvidadoEtapa, type ConvidadoRow, type HjPrograma, type TestemunhoContagem, type TestemunhoNode, type TestemunhoResultados } from "@/lib/hj/types";
-import { HjEquipe } from "@/models/hj-equipe";
 import { HjProjeto } from "@/models/hj-projeto";
+import { equipesNoTestemunho, testemunhoTeamsOf } from "@/lib/hj/caixa";
 import { indicadoresDe, pontoDeAtencao, somaIndicadores } from "@/lib/hj/testemunho";
 
 import { educatorContext } from "../../_lib/shared";
@@ -49,19 +49,6 @@ function contagemDaEquipe(equipe: EquipeDoc, rows: ConvidadoRow[]): TestemunhoCo
   return out;
 }
 
-// The teams the testimony drive counts: the active testimony project's,
-// or — while it has none of its own — the active RM project's, the ones
-// that organise people today (same rule as the administrator's home).
-export async function testemunhoTeams(projetoTestemunho: ProjetoDoc | null, projetoRm: ProjetoDoc | null) {
-  if (projetoTestemunho) {
-    const own = (await HjEquipe.find({ projetoId: projetoTestemunho._id }).lean()) as EquipeDoc[];
-    if (own.length > 0) {
-      return own;
-    }
-  }
-  return projetoRm ? ((await HjEquipe.find({ projetoId: projetoRm._id }).lean()) as EquipeDoc[]) : [];
-}
-
 // GET: guests by mission area — região → país → local → equipe — plus
 // the totals by program. "Números de cada centro de testemunho"
 // (Yeseong) and the overview by area Rev. Kim asks for (Milad), 14/11.
@@ -74,7 +61,7 @@ export async function GET(request: Request) {
     const { context } = result;
     const param = new URL(request.url).searchParams.get("projeto");
     const projeto = param ? ((await HjProjeto.findById(param).lean().catch(() => null)) as ProjetoDoc | null) : await activeProject("testemunho");
-    const equipes = await testemunhoTeams(projeto, context.projeto);
+    const equipes = param ? await testemunhoTeamsOf(projeto) : await equipesNoTestemunho();
     const areas = await AreasTree.load();
 
     const memberIds = new Set(equipes.flatMap((equipe) => equipe.membroIds.map(String)));

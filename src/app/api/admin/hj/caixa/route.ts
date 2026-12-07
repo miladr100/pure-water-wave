@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { serverError } from "@/lib/academy/http";
-import { resumoDasEquipes, testemunhoTeamsOf } from "@/lib/hj/caixa";
+import { resumoDasEquipes, equipesNoTestemunho } from "@/lib/hj/caixa";
 import { activeProject, projetoResumo } from "@/lib/hj/data";
 import type { CaixaResumo } from "@/lib/hj/types";
 
@@ -17,7 +17,7 @@ export async function GET() {
     }
     const { context } = result;
     const projeto = await activeProject("testemunho");
-    const equipes = await testemunhoTeamsOf(projeto, context.projeto);
+    const equipes = await equipesNoTestemunho();
     const rows = await resumoDasEquipes(equipes);
     const body: CaixaResumo = {
       projeto: projeto ? projetoResumo(projeto, context.hoje) : null,

@@ -23,7 +23,12 @@ export async function GET() {
     if (!result.ok) {
       return result.response;
     }
-    const { user, hoje, projeto, equipe, papeis } = result.context;
+    const { user, hoje, papeis, emProjetoAtivo } = result.context;
+    // the team the header names: the RM one, unless the person works only on
+    // a testimony drive now (each team in its own project, Victor 07/12/2026)
+    const doTestemunho = !emProjetoAtivo.rm && emProjetoAtivo.testemunho;
+    const projeto = doTestemunho ? result.context.projetoTestemunho : result.context.projeto;
+    const equipe = doTestemunho ? result.context.equipeTestemunho : result.context.equipe;
     const users = equipe
       ? await usersById([equipe.capitaoId, equipe.educadorId].filter((id): id is NonNullable<typeof id> => id != null))
       : new Map();

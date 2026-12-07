@@ -16,7 +16,7 @@ import { HjProjeto } from "@/models/hj-projeto";
 
 import { jsonRequest, params, readJson } from "../helpers/api";
 import { clearDb, startDb, stopDb } from "../helpers/db";
-import { createAdmin, createConvidado, createEducator, createProjeto, createTeamSetup, hoje, signInAsPanel } from "../helpers/hj";
+import { createAdmin, createConvidado, createEducator, createEquipe, createProjeto, createTeamSetup, hoje, signInAsPanel } from "../helpers/hj";
 import { resetNextHeaders } from "../helpers/next-headers";
 
 type ErrorBody = { error: string; code?: string };
@@ -52,8 +52,8 @@ describe("Orientações do educador", () => {
   });
 
   it("a team with Kit 1 but no fichas shows the attention flag; the educator writes down the orientation and the team sees it", async () => {
-    const { educador, membro, colega, equipe } = await createTeamSetup();
-    await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
+    // the team works in the testimony project (each team in its own, Victor 07/12/2026)
+    const { educador, membro, colega, equipe } = await createTeamSetup({ tipo: "testemunho" });
     for (let i = 0; i < 4; i += 1) {
       await createConvidado(i % 2 ? membro._id : colega._id, { nome: `G${i}`, etapa: "sistema1", conferencias: 2 });
     }
@@ -126,16 +126,17 @@ describe("Orientações do educador", () => {
   });
 
   it("the meta interna also exists in the testimony phase: filed under it, shown to the member and on Testemunho › Equipes", async () => {
-    const { educador, membro, projeto } = await createTeamSetup();
+    const { educador, capita, membro, colega, projeto, equipe } = await createTeamSetup();
     await signInAsPanel(educador);
     // given in the RM…
     await postOrientacao(jsonRequest("/api/admin/hj/orientacoes", { body: { modulo: "rm", membroId: membro._id.toString(), texto: "Meta interna da RM", data: "2026-11-02" } }));
 
-    // …then the course moves to the testimony drive (only one project active at a time)
+    // …then the team moves on to the testimony drive (in a team of the testimony project)
     await HjProjeto.updateOne({ _id: projeto._id }, { $set: { ativo: false } });
-    await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
+    const testemunho = await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
+    await createEquipe(testemunho._id, { educadorId: equipe.educadorId, capitaoId: capita._id, membroIds: [capita._id, membro._id, colega._id] });
     const created = await readJson<{ orientacao: OrientacaoRow }>(
-      // the client may still say "rm": a member's meta interna follows the active project
+      // the client may still say "rm": a member's meta interna follows their team's project
       await postOrientacao(jsonRequest("/api/admin/hj/orientacoes", { body: { modulo: "rm", membroId: membro._id.toString(), texto: "Meta interna do testemunho: ouvir antes de falar", data: "2026-11-20" } })),
     );
     expect(created.orientacao.modulo).toBe("testemunho");

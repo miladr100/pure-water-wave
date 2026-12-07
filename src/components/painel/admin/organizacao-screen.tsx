@@ -99,8 +99,8 @@ function ProjetoDialog({ open, onOpenChange, projeto, projetos, onSaved }: { ope
     tipo: "arrecadacao" as ProjetoTipo,
     inicio: "",
     fim: "",
-    // a new project starts switched off while another one is on: only one is active at a time
-    ativo: !projetos.some((item) => item.ativo),
+    // several projects may be active at once, each with its own teams (Victor, 07/12/2026)
+    ativo: true,
     diasDescanso: "",
     metaDiariaPadrao: "300",
     metaTotal: "",
@@ -134,8 +134,6 @@ function ProjetoDialog({ open, onOpenChange, projeto, projetos, onSaved }: { ope
       copiarDe: "",
     };
   });
-  // the project that switching this one on would turn off
-  const outroAtivo = projetos.find((item) => item.ativo && item.id !== projeto?.id) ?? null;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -215,7 +213,7 @@ function ProjetoDialog({ open, onOpenChange, projeto, projetos, onSaved }: { ope
               {t.admin.active}
             </label>
           </div>
-          {form.ativo && outroAtivo ? <p className="-mt-2 text-sm text-muted-foreground">{t.admin.activeTakesOver(outroAtivo.nome)}</p> : null}
+          <p className="-mt-2 text-sm text-muted-foreground">{t.admin.activeHint}</p>
 
           {isRm ? (
             <>

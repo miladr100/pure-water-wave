@@ -13,10 +13,11 @@ import type { MeuPerfilHj } from "@/app/api/painel/perfil/route";
 import { anosDesde, idadeEm, resumoDe } from "@/lib/hj/perfil";
 import type { ConfiguracoesAdmin, PessoaDetalhe, PessoaRow, ProgramaCatalogo } from "@/lib/hj/types";
 import { AcademyUser } from "@/models/academy-user";
+import { HjEquipe } from "@/models/hj-equipe";
 
 import { jsonRequest, params, readJson } from "../helpers/api";
 import { clearDb, startDb, stopDb } from "../helpers/db";
-import { createAdmin, createEducator, createProjeto, createTeamSetup, signInAsPanel } from "../helpers/hj";
+import { createAdmin, createEducator, createEquipe, createMember, createProjeto, createTeamSetup, signInAsPanel } from "../helpers/hj";
 import { resetNextHeaders } from "../helpers/next-headers";
 
 type ErrorBody = { error: string; code?: string };
@@ -35,6 +36,9 @@ describe("perfil helpers", () => {
     expect(resumoDe({ ...base, programa: "HJA", cursoUniversitario: "Psicologia" }, null, "2026-11-14")).toBe("Formado(a) em Psicologia");
     expect(resumoDe({ ...base, programa: "PW", membroDesde: "2024-01-01" }, null, "2026-11-14")).toBe("Membro há 2 anos");
     expect(resumoDe({ ...base, programa: "HJR" }, { familiaCheonBo: true, segundaGeracao: null, pais: "", espiritosLibertados: null, padraoVidaFe: "" }, "2026-11-14")).toBe("Família Cheon Bo");
+    // HJ Rang tells apart the second generation and the "filhos Jacob" (Yeseong, 05/12/2026)
+    expect(resumoDe({ ...base, programa: "HJR" }, { familiaCheonBo: true, segundaGeracao: true, pais: "", espiritosLibertados: null, padraoVidaFe: "" }, "2026-11-14")).toBe("2ª geração · Família Cheon Bo");
+    expect(resumoDe({ ...base, programa: "HJR" }, { familiaCheonBo: null, segundaGeracao: false, pais: "", espiritosLibertados: null, padraoVidaFe: "" }, "2026-11-14")).toBe("Filho Jacob");
     expect(resumoDe({ ...base, programa: "HJR" }, null, "2026-11-14")).toBe("");
   });
 });
@@ -109,8 +113,17 @@ describe("Perfil HJ Team, programas e turmas, módulo Testemunho", () => {
     await signInAsPanel(membro);
     // no testimony project → hidden in automatic mode
     expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false });
-    await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
-    expect((await readJson<PainelEu>(await getEu())).modulos.testemunho).toBe(true);
+    // a testimony project running is not enough: the member's team has to work in it (Victor, 07/12/2026)
+    const testemunho = await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false });
+    await createEquipe(testemunho._id, { nome: "Equipe T", membroIds: [membro._id] });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: true });
+    // someone whose only team is on the drive sees the testimony alone
+    const soTestemunho = await createMember("Só Testemunho");
+    await HjEquipe.updateOne({ projetoId: testemunho._id }, { $push: { membroIds: soTestemunho._id } });
+    await signInAsPanel(soTestemunho);
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: false, testemunho: true });
+    await signInAsPanel(membro);
 
     await signInAsPanel(educador);
     expect((await putConfig(jsonRequest("/api/admin/hj/configuracoes", { method: "PUT", body: { modulos: { testemunho: "oculto" } } }))).status).toBe(404);

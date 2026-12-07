@@ -11,7 +11,7 @@ import { AcademyUser } from "@/models/academy-user";
 
 import { jsonRequest, readJson } from "../helpers/api";
 import { clearDb, startDb, stopDb } from "../helpers/db";
-import { createConvidado, createMember, createRelatorio, createTeamSetup, hoje, signInAsPanel } from "../helpers/hj";
+import { createConvidado, createEquipe, createMember, createProjeto, createRelatorio, createTeamSetup, hoje, signInAsPanel } from "../helpers/hj";
 import { resetNextHeaders } from "../helpers/next-headers";
 
 type ErrorBody = { error: string; code?: string };
@@ -39,6 +39,9 @@ describe("Dados gerais do curso", () => {
 
     await createRelatorio(projeto._id, equipe._id, membro._id, { dinheiroCents: 10000, pixCents: 0, estado: "validado" });
     await createRelatorio(projeto._id, equipe._id, colega._id, { dinheiroCents: 30000, pixCents: 0, estado: "validado" });
+    // the same people are on a testimony team too: the guests count there
+    const testemunho = await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
+    await createEquipe(testemunho._id, { nome: "Equipe 01 – HJA", membroIds: [membro._id, colega._id] });
     await createConvidado(membro._id, { nome: "No Jardim", etapa: "jardim" });
     await createConvidado(membro._id, { nome: "Gateway", etapa: "gateway" });
     for (const nome of ["A", "B", "C"]) {

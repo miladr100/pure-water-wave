@@ -7,7 +7,7 @@ import { HjEquipe } from "@/models/hj-equipe";
 import { HjProjeto } from "@/models/hj-projeto";
 
 import { equipesAdmin, validateTeam } from "../_lib/equipes";
-import { educatorContext, projectFor } from "../_lib/shared";
+import { allProjects, educatorContext, projectFor } from "../_lib/shared";
 
 export async function GET(request: Request) {
   try {
@@ -16,11 +16,17 @@ export async function GET(request: Request) {
       return result.response;
     }
     const projeto = await projectFor(result.context, new URL(request.url).searchParams.get("projeto"));
+    // every project, active ones first, for the screen's project picker and
+    // the team dialog's "Projeto" (a team can move to another one)
+    const projetos = (await allProjects())
+      .sort((a, b) => Number(b.ativo) - Number(a.ativo))
+      .map((item) => ({ id: item._id.toString(), nome: item.nome, tipo: item.tipo, ativo: item.ativo }));
     if (!projeto) {
-      return NextResponse.json({ projeto: null, equipes: [] });
+      return NextResponse.json({ projeto: null, projetos, equipes: [] });
     }
     return NextResponse.json({
-      projeto: { id: projeto._id.toString(), nome: projeto.nome },
+      projeto: { id: projeto._id.toString(), nome: projeto.nome, tipo: projeto.tipo, ativo: projeto.ativo },
+      projetos,
       equipes: await equipesAdmin(projeto),
     });
   } catch (error) {

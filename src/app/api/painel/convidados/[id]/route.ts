@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Types } from "mongoose";
 
 import { isObjectId, jsonError, serverError } from "@/lib/academy/http";
 import { isIsoDay } from "@/lib/hj/dates";
@@ -6,6 +7,8 @@ import {
   convidadoRow,
   equipeLookup,
   membersInScope,
+  podeGerirConvidado,
+  responsaveisPossiveis,
   usersById,
   type ConvidadoDoc,
   type EquipeDoc,
@@ -55,9 +58,12 @@ async function detalhe(doc: ConvidadoDoc, context: PanelContext, scope: { equipe
   const events = (await HjAcontecimento.find({ convidadoId: doc._id }).sort({ data: -1, createdAt: -1 }).lean()) as unknown as AcontecimentoDoc[];
   const users = await usersById([doc.responsavelId, ...events.map((event) => event.autorId.toString())]);
   const row = convidadoRow(doc, users, equipeLookup(scope.equipes), context.hoje);
+  const podeGerir = podeGerirConvidado(context, doc.responsavelId, scope.equipes);
   const body: ConvidadoDetalhe = {
     ...row,
     notas: doc.notas ?? "",
+    podeGerir,
+    responsaveis: podeGerir ? await responsaveisPossiveis(context, scope.equipes) : [],
     acontecimentos: events.map((event) => ({
       id: event._id.toString(),
       tipo: event.tipo,
@@ -110,6 +116,21 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (body.notas !== undefined) set.notas = textField(body.notas, 2000);
     if (body.conferencias !== undefined) set.conferencias = Math.min(16, intField(body.conferencias));
 
+    // handing the guest to another member: the captain of the team, an
+    // educator or an administrator, to someone in their teams
+    const timeline: { tipo: "etapa" | "ficha" | "nota"; texto: string; data: string }[] = [];
+    if (body.responsavelId !== undefined && body.responsavelId !== String(doc.responsavelId)) {
+      if (!podeGerirConvidado(context, doc.responsavelId, loaded.scope.equipes)) {
+        return jsonError("Só a capitã, o capitão ou o educador mudam o responsável", 403, { code: "NOT_ALLOWED" });
+      }
+      if (!isObjectId(body.responsavelId) || !loaded.scope.ids.has(body.responsavelId) || !podeGerirConvidado(context, body.responsavelId, loaded.scope.equipes)) {
+        return jsonError("Esse membro não está nas suas equipes", 404, { code: "OUTSIDE_SCOPE" });
+      }
+      set.responsavelId = new Types.ObjectId(body.responsavelId);
+      const novo = (await usersById([body.responsavelId])).get(body.responsavelId);
+      timeline.push({ tipo: "nota", texto: `Agora acompanhado(a) por ${novo?.fullName ?? "outro membro"}`, data: context.hoje });
+    }
+
     if (body.datas) {
       for (const key of DATE_KEYS) {
         const value = body.datas[key];
@@ -124,7 +145,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
     }
 
-    const timeline: { tipo: "etapa" | "ficha"; texto: string; data: string }[] = [];
     if (body.etapa !== undefined) {
       if (!CONVIDADO_ETAPAS.includes(body.etapa)) {
         return jsonError("Etapa inválida", 400, { code: "INVALID_STAGE" });
@@ -163,5 +183,28 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ convidado: await detalhe(saved, context, loaded.scope) });
   } catch (error) {
     return serverError("Erro ao salvar convidado", error, "Não foi possível salvar o convidado");
+  }
+}
+
+// DELETE: the guest and its timeline — by the member who follows it, the
+// team's captain, an educator or an administrator (a guest filed by
+// mistake, a duplicate).
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const loaded = await loadGuest(id);
+    if (!loaded.ok) {
+      return loaded.response;
+    }
+    const { context, doc, scope } = loaded;
+    const proprio = String(doc.responsavelId) === context.user._id.toString();
+    if (!proprio && !podeGerirConvidado(context, doc.responsavelId, scope.equipes)) {
+      return jsonError("Só quem acompanha, a capitã, o capitão ou o educador apagam o convidado", 403, { code: "NOT_ALLOWED" });
+    }
+    await HjAcontecimento.deleteMany({ convidadoId: doc._id });
+    await HjConvidado.deleteOne({ _id: doc._id });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return serverError("Erro ao apagar convidado", error, "Não foi possível apagar o convidado");
   }
 }

@@ -271,8 +271,8 @@ function PerfilForm({ pessoa, programas, onSaved }: { pessoa: PessoaDetalhe; pro
             <Label htmlFor="c-2g">{t.pessoa.secondGen}</Label>
             <select id="c-2g" className={selectClass} value={tri(conf.segundaGeracao)} onChange={(event) => setConf({ ...conf, segundaGeracao: fromTri(event.target.value as TriState) })}>
               <option value="">{t.pessoa.unknown}</option>
-              <option value="sim">{t.pessoa.yes}</option>
-              <option value="nao">{t.pessoa.no}</option>
+              <option value="sim">{t.pessoa.secondGenYes}</option>
+              <option value="nao">{t.pessoa.jacobChild}</option>
             </select>
           </div>
           <div className="space-y-1.5">

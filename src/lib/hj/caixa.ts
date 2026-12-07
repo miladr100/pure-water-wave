@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 
-import { activeProject, equipeResumo, projetoResumo, ref, sameId, usersById, type EquipeDoc, type PanelContext, type ProjetoDoc, type UserDoc } from "@/lib/hj/data";
+import { activeProject, activeProjects, equipeResumo, projetoResumo, ref, sameId, usersById, type EquipeDoc, type PanelContext, type ProjetoDoc, type UserDoc } from "@/lib/hj/data";
 import { daysBetween } from "@/lib/hj/dates";
 import type { CaixaEquipe, CaixaResumoEquipe, LancamentoCategoria, LancamentoRow, LancamentoTipo } from "@/lib/hj/types";
 import { HjEquipe } from "@/models/hj-equipe";
@@ -24,24 +24,28 @@ export type LancamentoDoc = {
   createdAt?: Date;
 };
 
-// The teams the drive counts: the active testimony project's, or — while
-// it has none — the active RM project's (the ones that organise people).
-export async function testemunhoTeamsOf(projetoTestemunho: ProjetoDoc | null, projetoRm: ProjetoDoc | null) {
-  if (projetoTestemunho) {
-    const own = (await HjEquipe.find({ projetoId: projetoTestemunho._id }).lean()) as EquipeDoc[];
-    if (own.length > 0) {
-      return own;
-    }
-  }
-  return projetoRm ? ((await HjEquipe.find({ projetoId: projetoRm._id }).lean()) as EquipeDoc[]) : [];
+// The teams the drive counts: the testimony project's own. Teams are
+// assigned to a project each (Victor, 07/12/2026); a drive no longer
+// borrows the RM teams.
+export async function testemunhoTeamsOf(projetoTestemunho: ProjetoDoc | null) {
+  return projetoTestemunho ? ((await HjEquipe.find({ projetoId: projetoTestemunho._id }).lean()) as EquipeDoc[]) : [];
 }
 
-// The person's own team in the drive: their team in the testimony
-// project, or their RM team while the drive borrows those.
+// Every team on a testimony drive now: the teams of every active
+// testimony project (several may run at once), else the most recent one's.
+export async function equipesNoTestemunho() {
+  const ativos = (await activeProjects()).filter((item) => item.tipo === "testemunho");
+  if (ativos.length > 0) {
+    return (await HjEquipe.find({ projetoId: { $in: ativos.map((item) => item._id) } }).lean()) as EquipeDoc[];
+  }
+  return testemunhoTeamsOf(await activeProject("testemunho"));
+}
+
+// The person's own team in the drive, and the drive's teams.
 export async function minhaEquipeTestemunho(context: PanelContext) {
-  const projeto = await activeProject("testemunho");
-  const equipes = await testemunhoTeamsOf(projeto, context.projeto);
-  const equipe = equipes.find((item) => item.membroIds.some((id) => sameId(id, context.user._id))) ?? null;
+  const projeto = context.projetoTestemunho;
+  const equipes = await testemunhoTeamsOf(projeto);
+  const equipe = context.equipeTestemunho ?? equipes.find((item) => item.membroIds.some((id) => sameId(id, context.user._id))) ?? null;
   return { projeto, equipes, equipe };
 }
 

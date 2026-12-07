@@ -137,7 +137,7 @@ Painel ("Sua meta interna") e na linha do membro na grade de metas.
 Victor (23/11): a meta interna é do membro, não só da RM — **durante o
 testemunho também há meta interna** (sempre "meta interna", nunca "meta
 interior"). Ela fica arquivada na fase em que foi dada (módulo `testemunho`
-enquanto o testemunho é o projeto ativo, `rm` no resto); a última, de qualquer
+enquanto o membro está numa equipe de um projeto de testemunho ativo, `rm` no resto); a última, de qualquer
 fase, é a que o membro vê no Início e em Testemunho › Convidados. O educador a
 registra também em Testemunho › Equipes ("Metas internas dos membros"), e o
 histórico da ficha mostra as duas fases.

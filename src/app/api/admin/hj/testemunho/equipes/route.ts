@@ -3,7 +3,7 @@ import type { Types } from "mongoose";
 
 import { serverError } from "@/lib/academy/http";
 import { AreasTree } from "@/lib/hj/areas";
-import { testemunhoTeamsOf } from "@/lib/hj/caixa";
+import { equipesNoTestemunho } from "@/lib/hj/caixa";
 import { activeProject, convidadoRow, equipeLookup, guestsOf, projetoResumo, ref, usersById } from "@/lib/hj/data";
 import { ultimasDasEquipes, ultimasDosMembros } from "@/lib/hj/orientacoes";
 import { indicadoresDe, pontoDeAtencao, somaIndicadores } from "@/lib/hj/testemunho";
@@ -23,7 +23,7 @@ export async function GET() {
     }
     const { context } = result;
     const projeto = await activeProject("testemunho");
-    const equipes = await testemunhoTeamsOf(projeto, context.projeto);
+    const equipes = await equipesNoTestemunho();
     const areas = await AreasTree.load();
 
     const memberIds = new Set(equipes.flatMap((equipe) => equipe.membroIds.map(String)));

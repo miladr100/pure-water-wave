@@ -21,13 +21,17 @@ import { cn } from "@/lib/utils";
 const selectClass =
   "h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-type Reply = { projeto: { id: string; nome: string } | null; equipes: EquipeAdmin[] };
+type ProjetoOpcao = { id: string; nome: string; tipo: "arrecadacao" | "testemunho"; ativo: boolean };
+type Reply = { projeto: ProjetoOpcao | null; projetos: ProjetoOpcao[]; equipes: EquipeAdmin[] };
 
 // The project's teams: who is in each, who captains it, who follows it.
+// Several projects may run at once (RM and testimony), each with its own
+// teams (Victor, 07/12/2026): the picker chooses which one to look at.
 export function EquipesScreen() {
   const t = usePainelMessages();
   const params = useSearchParams();
-  const list = useApi<Reply>("/api/admin/hj/equipes");
+  const [projetoEscolhido, setProjetoEscolhido] = useState(params.get("projeto") ?? "");
+  const list = useApi<Reply>(projetoEscolhido ? `/api/admin/hj/equipes?projeto=${projetoEscolhido}` : "/api/admin/hj/equipes");
   const people = useApi<{ pessoas: PessoaRow[] }>("/api/admin/hj/pessoas");
   // `?equipe=<id>` opens that team until the person chooses otherwise.
   const [chosen, setEditing] = useState<EquipeAdmin | "new" | null | undefined>(undefined);
@@ -40,7 +44,8 @@ export function EquipesScreen() {
   if (list.loading || !list.data) {
     return <LoadingBlock />;
   }
-  const { projeto, equipes } = list.data;
+  const { projeto, projetos, equipes } = list.data;
+  const rotulo = (item: ProjetoOpcao) => `${item.nome} · ${t.admin.tipos[item.tipo]}${item.ativo ? ` · ${t.admin.active.toLowerCase()}` : ""}`;
 
   return (
     <div className="space-y-6">
@@ -49,12 +54,31 @@ export function EquipesScreen() {
         title={t.admin.teamsTitle}
         description={projeto ? `${equipes.length} ${t.admin.teams} · ${equipes.reduce((sum, equipe) => sum + equipe.membros.length, 0)} ${t.admin.members}` : t.common.noProject}
         actions={
-          projeto ? (
-            <Button className="rounded-full" onClick={() => setEditing("new")}>
-              <Plus className="h-4 w-4" />
-              {t.admin.newTeam}
-            </Button>
-          ) : null
+          <>
+            {projetos.length > 1 ? (
+              <select
+                className={cn(selectClass, "w-auto max-w-xs rounded-full")}
+                value={projeto?.id ?? ""}
+                onChange={(event) => {
+                  setProjetoEscolhido(event.target.value);
+                  setEditing(undefined);
+                }}
+                aria-label={t.admin.project}
+              >
+                {projetos.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {rotulo(item)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {projeto ? (
+              <Button className="rounded-full" onClick={() => setEditing("new")}>
+                <Plus className="h-4 w-4" />
+                {t.admin.newTeam}
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -86,6 +110,8 @@ export function EquipesScreen() {
           onOpenChange={(open) => !open && setEditing(null)}
           equipe={editing === "new" ? null : editing}
           projetoId={projeto.id}
+          projetos={projetos}
+          rotulo={rotulo}
           pessoas={people.data?.pessoas ?? []}
           equipes={equipes}
           onSaved={() => {
@@ -103,6 +129,8 @@ function EquipeDialog({
   onOpenChange,
   equipe,
   projetoId,
+  projetos,
+  rotulo,
   pessoas,
   equipes,
   onSaved,
@@ -111,6 +139,8 @@ function EquipeDialog({
   onOpenChange: (open: boolean) => void;
   equipe: EquipeAdmin | null;
   projetoId: string;
+  projetos: ProjetoOpcao[];
+  rotulo: (item: ProjetoOpcao) => string;
   pessoas: PessoaRow[];
   equipes: EquipeAdmin[];
   onSaved: () => void;
@@ -135,6 +165,8 @@ function EquipeDialog({
       .map((area) => ({ id: area.id, nome: area.nome, pais: area.paiId ? (byId.get(area.paiId)?.nome ?? "") : "" }));
   }, [areas.data, form.areaId]);
   const [adding, setAdding] = useState("");
+  // the project the team works in; changing it moves the team
+  const [destino, setDestino] = useState(projetoId);
 
   const byId = useMemo(() => new Map(pessoas.map((pessoa) => [pessoa.id, pessoa])), [pessoas]);
   const educadores = pessoas.filter((pessoa) => pessoa.papeis.educador);
@@ -152,7 +184,7 @@ function EquipeDialog({
     event.preventDefault();
     setBusy(true);
     try {
-      const body = { ...form, projetoId, educadorId: form.educadorId || null, capitaoId: form.capitaoId || null, areaId: form.areaId || null };
+      const body = { ...form, projetoId: destino, educadorId: form.educadorId || null, capitaoId: form.capitaoId || null, areaId: form.areaId || null };
       if (equipe) {
         await api(`/api/admin/hj/equipes/${equipe.id}`, { method: "PATCH", body });
       } else {
@@ -206,6 +238,19 @@ function EquipeDialog({
               </select>
             </div>
           </div>
+          {projetos.length > 1 ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="eq-projeto">{t.admin.project}</Label>
+              <select id="eq-projeto" className={selectClass} value={destino} onChange={(event) => setDestino(event.target.value)}>
+                {projetos.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {rotulo(item)}
+                  </option>
+                ))}
+              </select>
+              {equipe && destino !== projetoId ? <p className="text-xs text-muted-foreground">{t.admin.teamMoves}</p> : null}
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="eq-educador">{t.admin.educator}</Label>
             <select id="eq-educador" className={selectClass} value={form.educadorId} onChange={(event) => setForm({ ...form, educadorId: event.target.value })}>

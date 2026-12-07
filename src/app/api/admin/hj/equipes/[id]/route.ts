@@ -34,7 +34,26 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return jsonError("Não encontrado", 404);
     }
     const body = (await request.json().catch(() => ({}))) as Partial<EquipeBody>;
-    const validated = await validateTeam(body, loaded.projeto, loaded.equipe);
+
+    // Moving the team to another project (Victor, 07/12/2026: each team
+    // works in its own project). A team that already sent RM reports keeps
+    // them in its project: start the new one with "copiar equipes" instead.
+    let projeto = loaded.projeto;
+    if (body.projetoId !== undefined && body.projetoId !== loaded.projeto._id.toString()) {
+      if (!isObjectId(body.projetoId)) {
+        return jsonError("Projeto inválido", 400, { code: "INVALID_PROJECT" });
+      }
+      const destino = (await HjProjeto.findById(body.projetoId).lean()) as ProjetoDoc | null;
+      if (!destino) {
+        return jsonError("Projeto não encontrado", 404);
+      }
+      if (await HjRelatorio.exists({ equipeId: loaded.equipe._id, projetoId: loaded.projeto._id })) {
+        return jsonError("Esta equipe já tem relatórios de RM neste projeto; crie a equipe no outro projeto (ou copie as equipes ao criá-lo)", 409, { code: "HAS_REPORTS" });
+      }
+      projeto = destino;
+    }
+
+    const validated = await validateTeam(body, projeto, loaded.equipe);
     if (!validated.ok) {
       return validated.response;
     }

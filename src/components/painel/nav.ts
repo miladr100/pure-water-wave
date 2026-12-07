@@ -122,11 +122,14 @@ export function navFor(area: ShellArea, papeis: Papeis | null, t: PainelMessages
 
   // ---------- the member's Painel ----------
   if (area === "painel") {
-    // testimony shows only while the administrator has it on (or the person is already inside)
+    // each module shows while the person's team works in that kind of
+    // project (or the administrator forces testimony on), or while the
+    // person is already inside it
     const testemunho = Boolean(options.modulos?.testemunho) || under(pathname, ["/painel/testemunho"]);
+    const rm = options.modulos?.rm !== false || under(pathname, ["/painel/arrecadacao", "/painel/equipe"]);
     return [
       { href: "/painel", label: t.nav.inicio, icon: Home, match: ["/painel"], exact: true },
-      { href: "/painel/arrecadacao", label: t.areas.rm, curto: t.areas.rmShort, icon: HandCoins, match: ["/painel/arrecadacao", "/painel/equipe"] },
+      ...(rm ? [{ href: "/painel/arrecadacao", label: t.areas.rm, curto: t.areas.rmShort, icon: HandCoins, match: ["/painel/arrecadacao", "/painel/equipe"] }] : []),
       ...(testemunho ? [{ href: "/painel/testemunho", label: t.areas.testemunho, icon: Heart, match: ["/painel/testemunho"] }] : []),
       { href: "/painel/reunioes", label: t.nav.reunioes, icon: CalendarClock, match: ["/painel/reunioes"] },
     ];
@@ -136,7 +139,8 @@ export function navFor(area: ShellArea, papeis: Papeis | null, t: PainelMessages
   const base: NavItem[] = [
     { href: "/admin", label: t.nav.inicio, icon: Home, match: ["/admin"], exact: true },
     { href: "/admin/arrecadacao", label: t.areas.rm, curto: t.areas.rmShort, icon: HandCoins, match: ["/admin/arrecadacao", "/admin/equipes"] },
-    { href: "/admin/testemunho", label: t.areas.testemunho, icon: Heart, match: ["/admin/testemunho"] },
+    // opens on the teams' numbers: they say at a glance how the drive is going (Yeseong, 05/12/2026)
+    { href: "/admin/testemunho/equipes", label: t.areas.testemunho, icon: Heart, match: ["/admin/testemunho"] },
     { href: "/admin/pessoas", label: t.nav.pessoas, icon: Users, match: ["/admin/pessoas", "/admin/pastores", "/admin/contas"] },
     { href: "/admin/reunioes", label: t.nav.reunioes, icon: CalendarClock, match: ["/admin/reunioes"] },
   ];
@@ -197,8 +201,8 @@ export function subTabsFor(pathname: string, papeis: Papeis | null, t: PainelMes
   }
   if (under(pathname, ["/admin/testemunho"])) {
     return [
-      { href: "/admin/testemunho", label: t.nav.convidados },
       { href: "/admin/testemunho/equipes", label: t.nav.equipes },
+      { href: "/admin/testemunho", label: t.nav.convidados },
       { href: "/admin/testemunho/resultados", label: t.nav.porArea },
       { href: "/admin/testemunho/caixa", label: t.nav.caixa },
     ];

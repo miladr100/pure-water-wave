@@ -42,9 +42,9 @@ menu próprio (montar equipes do projeto ativo) e Pessoas tem só Membros.
 
 | Área | Telas | Quem |
 |---|---|---|
-| **Início** | Panorama do projeto ativo — um só, RM ou testemunho (ver abaixo) | Educador, Admin |
+| **Início** | Panorama dos projetos ativos — RM e testemunho podem andar juntos desde 07/12/2026 (ver abaixo) | Educador, Admin |
 | **Arrecadação** | Resultados (panorama, por dia, grade por membro, contabilidade) · Relatórios do dia (fila de validação por equipe, filtro "a validar", "devolvidos", "sem envio") · Metas (por programa, novas metas propostas) · Exportar | Educador, Admin |
-| **Testemunho** | Convidados (lista com filtros, ficha completa, lixeira) · Relatórios (indicadores, por equipe/programa, conferências, evolução) · Importar · Exportar | Educador, Admin |
+| **Testemunho** | Abas nesta ordem (Yeseong, 07/12/2026): Equipes (os números, abre aqui) · Convidados (lista com filtros, ficha completa, lixeira) · Relatórios (indicadores, por equipe/programa, conferências, evolução) · Importar · Exportar | Educador, Admin |
 | **Pessoas** | Membros (lista, ficha, nova conta, importar CSV) · **Educadores** (lista, novo, promover membro, tirar papel com reatribuição de equipes e membros) · **Administradores** · Pastores (como hoje) | Membros: Educador; o resto: Admin |
 | **Academia** | Cursos · Correções · Perguntas · Alunos (as telas de hoje; "Alunos" passa a ser um atalho para Pessoas → Membros com a aba de progresso) | Educador, Admin |
 | **Organização** | Projetos (lista, editor com períodos e configuração de RM) · Equipes (do projeto escolhido; montar, capitão, copiar do anterior) · Programas e turmas · Produtos | Equipes: Educador; resto: Admin |

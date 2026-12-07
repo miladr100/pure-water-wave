@@ -28,7 +28,7 @@ describe("Caixa da equipe", () => {
   });
 
   it("the captain posts, the team reads, the stay fee comes from the educator", async () => {
-    const { educador, capita, membro, equipe } = await createTeamSetup();
+    const { educador, capita, membro, equipe } = await createTeamSetup({ tipo: "testemunho" });
 
     await signInAsPanel(membro);
     const visto = await readJson<CaixaEquipe>(await caixa());
@@ -67,7 +67,7 @@ describe("Caixa da equipe", () => {
   });
 
   it("the team's educator posts; another educator only reads; the administrator sees every box", async () => {
-    const { educador, capita, equipe } = await createTeamSetup();
+    const { educador, capita, equipe } = await createTeamSetup({ tipo: "testemunho" });
     const outro = await createEducator("Outro Educador");
     const query = `?equipe=${equipe._id}`;
 

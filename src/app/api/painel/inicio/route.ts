@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { serverError } from "@/lib/academy/http";
 import {
-  activeProject,
   equipeLookup,
   equipeResumo,
   guestsOf,
@@ -73,7 +72,7 @@ export async function GET() {
     const { equipe: equipeTestemunho } = await minhaEquipeTestemunho(context);
     const daEquipe = equipeTestemunho ? await ultimasDasEquipes([equipeTestemunho]) : new Map();
     const pessoais = await ultimasDosMembros([user._id]);
-    const projetoTestemunho = await activeProject("testemunho");
+    const projetoTestemunho = context.projetoTestemunho;
 
     const body: PainelInicio = {
       membro: { id: user._id.toString(), nome: user.fullName, papeis },

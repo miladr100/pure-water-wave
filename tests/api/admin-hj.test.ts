@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => import("../helpers/next-headers"));
@@ -220,32 +221,45 @@ describe("projects", () => {
     expect((await readJson<{ projeto: ProjetoAdmin }>(edited)).projeto).toMatchObject({ nome: "Renomeado", ativo: false });
   });
 
-  it("only one project is active at a time: switching one on switches the others off", async () => {
+  it("several projects stay active at once; each team works in its own and can move to another", async () => {
     const admin = await createAdmin();
     await signInAsPanel(admin);
     const rm = await createProjeto({ nome: "RM" });
     const anterior = await createProjeto({ nome: "RM anterior", inicio: addDays(hoje, -60), fim: addDays(hoje, -31), ativo: false });
 
-    // a new active project takes over
+    // a new active project leaves the RM on (Victor, 07/12/2026)
     const created = await readJson<{ projeto: ProjetoAdmin; projetos: ProjetoAdmin[] }>(
       await newProject({ nome: "Testemunho", tipo: "testemunho", inicio: hoje, fim: addDays(hoje, 30) }),
     );
     expect(created.projeto.ativo).toBe(true);
-    expect(created.projetos.filter((item) => item.ativo).map((item) => item.id)).toEqual([created.projeto.id]);
+    expect(created.projetos.filter((item) => item.ativo).map((item) => item.nome).sort()).toEqual(["RM", "Testemunho"]);
 
-    // switching an old one back on turns the testimony off
-    const back = await readJson<{ projetos: ProjetoAdmin[] }>(await editProject(rm._id.toString(), { ativo: true }));
-    expect(back.projetos.filter((item) => item.ativo).map((item) => item.id)).toEqual([rm._id.toString()]);
+    // switching an old one on turns nothing else off
+    const back = await readJson<{ projetos: ProjetoAdmin[] }>(await editProject(anterior._id.toString(), { ativo: true }));
+    expect(back.projetos.filter((item) => item.ativo)).toHaveLength(3);
+    await editProject(anterior._id.toString(), { ativo: false });
 
-    // editing without touching the switch changes nothing else
-    const renamed = await readJson<{ projetos: ProjetoAdmin[] }>(await editProject(anterior._id.toString(), { nome: "RM de outubro" }));
-    expect(renamed.projetos.filter((item) => item.ativo).map((item) => item.id)).toEqual([rm._id.toString()]);
+    // the teams screen lists every project for its picker, active ones first
+    const equipes = await readJson<{ projetos: { id: string; ativo: boolean }[] }>(await getEquipes(jsonRequest("/api/admin/hj/equipes")));
+    expect(equipes.projetos.map((item) => item.ativo)).toEqual([true, true, false]);
 
-    // the fundraising project the panel talks about is still the RM, now off: readable, but closed to reports
-    await editProject(created.projeto.id, { ativo: true });
-    const home = await readJson<AdminHjInicio>(await getInicio(jsonRequest("/api/admin/hj/inicio")));
-    expect(home.projeto?.id).toBe(rm._id.toString());
-    expect(home.projeto?.ativo).toBe(false);
+    // a team moves from the RM to the testimony while it has no reports there
+    const membro = await createMember("Membro Itinerante");
+    const outra = await createMember("Membro Que Fica");
+    const equipe = await createEquipe(rm._id, { nome: "Equipe Móvel", membroIds: [membro._id] });
+    await createEquipe(new Types.ObjectId(created.projeto.id), { nome: "Equipe do Testemunho", membroIds: [outra._id] });
+    const moved = await editTeam(equipe._id.toString(), { projetoId: created.projeto.id });
+    expect(moved.status).toBe(200);
+    expect(String((await HjEquipe.findById(equipe._id).lean())?.projetoId)).toBe(created.projeto.id);
+
+    // ... but someone already in a team of the destination cannot be moved in twice
+    const dupla = await createEquipe(rm._id, { nome: "Equipe Dupla", membroIds: [outra._id] });
+    expect((await readJson<ErrorBody>(await editTeam(dupla._id.toString(), { projetoId: created.projeto.id }))).code).toBe("MEMBER_ELSEWHERE");
+
+    // ... and a team with RM reports keeps them in its project
+    const comRelatorio = await createEquipe(rm._id, { nome: "Equipe com RM", membroIds: [] });
+    await createRelatorio(rm._id, comRelatorio._id, membro._id, { data: hoje });
+    expect((await readJson<ErrorBody>(await editTeam(comRelatorio._id.toString(), { projetoId: created.projeto.id }))).code).toBe("HAS_REPORTS");
   });
 });
 

@@ -9,6 +9,7 @@ import { AcademyUser } from "@/models/academy-user";
 import { HjAcontecimento } from "@/models/hj-convidado";
 import { programasCatalogo } from "@/models/hj-programa";
 import { indicadoresDe, pontoDeAtencao } from "@/lib/hj/testemunho";
+import { equipesNoTestemunho } from "@/lib/hj/caixa";
 
 import { buildGrid, educatorContext, PANORAMA_VAZIO, panoramaArrecadacao, projectFor } from "../_lib/shared";
 
@@ -52,20 +53,24 @@ export async function GET(request: Request) {
       },
     };
 
-    // Teams come from the fundraising project (the one that organises
-    // people); the testimony overview counts their members' guests.
+    // Teams work in their own project (Victor, 07/12/2026): the RM numbers
+    // come from the fundraising project's teams, the testimony overview
+    // from the drive's teams and their members' guests.
     const grid = projeto ? await buildGrid(projeto) : null;
+    const equipesTestemunho = await equipesNoTestemunho();
 
     if (projeto && grid) {
       body.projeto = projetoResumo(projeto, hoje);
       Object.assign(body, panoramaArrecadacao(grid, hoje));
     }
 
-    const equipes = grid?.equipes ?? [];
+    const equipes = equipesTestemunho;
     const memberIds = new Set(equipes.flatMap((equipe) => equipe.membroIds.map(String)));
+    const pessoasIds = new Set([...memberIds, ...(grid?.equipes ?? []).flatMap((equipe) => equipe.membroIds.map(String))]);
     const guests = memberIds.size > 0 ? await guestsOf(memberIds) : [];
-    const users = grid?.users ?? (await usersById([]));
-    const lookup = equipeLookup(equipes);
+    const users = await usersById([...memberIds, ...guests.map((guest) => String(guest.responsavelId))]);
+    // the testimony team wins for a member in teams of both kinds
+    const lookup = equipeLookup([...(grid?.equipes ?? []), ...equipes]);
     const rows = guests.map((guest) => convidadoRow(guest, users, lookup, hoje));
     for (const row of rows) {
       porEtapa[row.etapa] += 1;
@@ -90,7 +95,7 @@ export async function GET(request: Request) {
       // teams that need a look first, then the busiest
       .sort((a, b) => Number(Boolean(b.atencao)) - Number(Boolean(a.atencao)) || b.convidados - a.convidados || a.nome.localeCompare(b.nome, "pt"));
     body.testemunho.comAtencao = body.testemunho.porEquipe.filter((equipe) => equipe.atencao).length;
-    body.geral = await dadosGerais([...memberIds], lookup, grid?.linhas ?? [], rows, hoje);
+    body.geral = await dadosGerais([...pessoasIds], lookup, grid?.linhas ?? [], rows, hoje);
 
     if (guests.length > 0) {
       const events = (await HjAcontecimento.find({ convidadoId: { $in: guests.map((guest) => guest._id) } })
@@ -115,8 +120,8 @@ export async function GET(request: Request) {
   }
 }
 
-// The course as a whole: everyone in a team of the active fundraising
-// project plus every member filed under a program. Program comes from the
+// The course as a whole: everyone in a team of the RM or testimony
+// project at hand plus every member filed under a program. Program comes from the
 // profile, else from the team; boys and girls from the profile's "sexo".
 async function dadosGerais(
   memberIds: string[],

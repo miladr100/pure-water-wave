@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { serverError } from "@/lib/academy/http";
-import { pessoaRow, sameId, USER_FIELDS, type EquipeDoc, type UserDoc } from "@/lib/hj/data";
+import { activeProjects, pessoaRow, projetosEmFoco, sameId, USER_FIELDS, type EquipeDoc, type UserDoc } from "@/lib/hj/data";
 import type { PessoaRow } from "@/lib/hj/types";
 import { AcademyUser } from "@/models/academy-user";
 import { HjEquipe } from "@/models/hj-equipe";
@@ -10,7 +10,7 @@ import { educatorContext } from "../_lib/shared";
 
 // Everyone with an academy account and their roles in the panel: members,
 // educators (role tutor) and administrators (tutor + isAdmin), with the
-// team each one is in for the active project. `?papel=` keeps one group.
+// team each one is in for the projects running now. `?papel=` keeps one group.
 export async function GET(request: Request) {
   try {
     const result = await educatorContext();
@@ -25,7 +25,12 @@ export async function GET(request: Request) {
     const turma = params.get("turma") ?? "";
 
     const users = (await AcademyUser.find().select(USER_FIELDS).sort({ fullName: 1 }).lean()) as UserDoc[];
-    const equipes = context.projeto ? ((await HjEquipe.find({ projetoId: context.projeto._id }).lean()) as EquipeDoc[]) : [];
+    // each person's team in the projects running now (RM or testimony; a
+    // team works in its own project since 07/12/2026), active projects first
+    const ativos = new Set((await activeProjects()).map((item) => item._id.toString()));
+    const equipes = ((await HjEquipe.find({ projetoId: { $in: await projetosEmFoco(context) } }).lean()) as EquipeDoc[]).sort(
+      (a, b) => Number(ativos.has(String(b.projetoId))) - Number(ativos.has(String(a.projetoId))),
+    );
 
     const rows: PessoaRow[] = users.map((user) => {
       const equipe = equipes.find((item) => item.membroIds.some((id) => sameId(id, user._id))) ?? null;

@@ -409,6 +409,11 @@ export type Acontecimento = {
 
 export type ConvidadoDetalhe = ConvidadoRow & {
   notas: string;
+  // the captain of the member's team, an educator or an administrator:
+  // may hand the guest to another member or delete it
+  podeGerir: boolean;
+  // who the guest may be handed to (when podeGerir)
+  responsaveis: PessoaRef[];
   acontecimentos: Acontecimento[];
   sugestoes: string[];
 };
@@ -423,7 +428,8 @@ export type ConvidadoBody = {
   proximoObjetivo?: string;
   notas?: string;
   datas?: Partial<ConvidadoDatas>;
-  // an educator may file a guest under another member
+  // a captain, educator or administrator may file a guest under another
+  // member of the teams they lead or follow
   responsavelId?: string;
 };
 

@@ -105,7 +105,8 @@ criado em. A linha do tempo é a lista de acontecimentos.
 
 **Critérios de aceite**
 - Lista com busca, filtro por etapa, ordenação por urgência / nome / último acontecimento; chip de etapa e "há N dias".
-- Capitão: mesma lista com a coluna responsável e filtro por membro; pode **reatribuir** um convidado dentro da equipe.
+- Capitão: mesma lista ("Da equipe") com a coluna responsável e filtro por membro, com **todos** os convidados da equipe. Pode **reatribuir** um convidado a outro membro da equipe (campo Responsável em "Editar dados"; o acontecimento "Agora acompanhado(a) por …" fica na linha do tempo), registrar um convidado em nome de um membro da equipe e apagar um convidado (implementado 07/12/2026). Fora da equipe a API responde `OUTSIDE_SCOPE`; um membro comum que tenta mudar o responsável recebe `NOT_ALLOWED`.
+- O capitão de testemunho é o da equipe no projeto de testemunho, independente da equipe de RM da pessoa.
 - Educador: todas as equipes, com os filtros padrão de P2 e os específicos (etapa, conferência, ficha, PDF, Jardim, passagem, sem responsável ativo, lixeira).
 
 ### US-P4-07 — Relatórios de testemunho
@@ -172,7 +173,7 @@ criado em. A linha do tempo é a lista de acontecimentos.
 - Membro vê só os próprios; capitão, os da equipe; educador/administrador, todos. A API responde 404 fora do escopo.
 - Foto e PDF são servidos por rota autenticada com a mesma regra; nunca em `public/`.
 - Agregados da equipe mostrados ao membro não têm nomes de convidados dos colegas.
-- Exclusão lógica com lixeira (educador restaura); apagar de verdade só administrador.
+- Exclusão lógica com lixeira (educador restaura); apagar de verdade só administrador. **Ainda não implementado:** hoje "Apagar convidado" (quem acompanha, o capitão, o educador ou o administrador, com confirmação) apaga o convidado e os seus acontecimentos de vez.
 
 ## Fora de escopo
 

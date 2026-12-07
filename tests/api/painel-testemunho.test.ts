@@ -3,14 +3,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("next/headers", () => import("../helpers/next-headers"));
 
 import { GET as getConvidados, POST as postConvidado } from "@/app/api/painel/convidados/route";
-import { GET as getConvidado, PATCH as patchConvidado } from "@/app/api/painel/convidados/[id]/route";
+import { DELETE as deleteConvidado, GET as getConvidado, PATCH as patchConvidado } from "@/app/api/painel/convidados/[id]/route";
+import { GET as getEu, type PainelEu } from "@/app/api/painel/eu/route";
 import { POST as postAcontecimento } from "@/app/api/painel/convidados/[id]/acontecimentos/route";
 import { addDays } from "@/lib/hj/dates";
 import type { Acontecimento, ConvidadoDetalhe, ConvidadoRow } from "@/lib/hj/types";
 
 import { jsonRequest, params, readJson } from "../helpers/api";
 import { clearDb, startDb, stopDb } from "../helpers/db";
-import { createAdmin, createConvidado, createEquipe, createMember, createTeamSetup, hoje, signInAsPanel } from "../helpers/hj";
+import { createAdmin, createConvidado, createEquipe, createMember, createProjeto, createTeamSetup, hoje, signInAsPanel } from "../helpers/hj";
+import { HjAcontecimento, HjConvidado } from "@/models/hj-convidado";
 import { resetNextHeaders } from "../helpers/next-headers";
 
 type ErrorBody = { error: string; code?: string };
@@ -20,6 +22,7 @@ const create = (body: unknown) => postConvidado(jsonRequest("/api/painel/convida
 const detail = (id: string) => getConvidado(jsonRequest(`/api/painel/convidados/${id}`), params({ id }));
 const patch = (id: string, body: unknown) =>
   patchConvidado(jsonRequest(`/api/painel/convidados/${id}`, { method: "PATCH", body }), params({ id }));
+const remove = (id: string) => deleteConvidado(jsonRequest(`/api/painel/convidados/${id}`, { method: "DELETE" }), params({ id }));
 const event = (id: string, body: unknown) =>
   postAcontecimento(jsonRequest(`/api/painel/convidados/${id}/acontecimentos`, { body }), params({ id }));
 
@@ -174,3 +177,121 @@ describe("guests", () => {
     expect((await readJson<ErrorBody>(await create({ nome: "Intruso", responsavelId: stranger._id.toString() }))).code).toBe("OUTSIDE_SCOPE");
   });
 });
+
+// Each team works in its own project (Victor, 07/12/2026): an RM team and
+// a testimony team side by side, and the testimony captain manages every
+// guest of the team.
+describe("the testimony team and its captain", () => {
+  beforeAll(startDb);
+  afterAll(stopDb);
+  beforeEach(async () => {
+    await clearDb();
+    resetNextHeaders();
+  });
+
+  async function twoTeams() {
+    const rm = await createTeamSetup();
+    const capitao = await createMember("Capitão do Testemunho");
+    const sara = await createMember("Sara");
+    const hana = await createMember("Hana");
+    const testemunho = await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
+    const equipe = await createEquipe(testemunho._id, { nome: "Equipe 01 – HJR", programa: "HJR", capitaoId: capitao._id, membroIds: [capitao._id, sara._id, hana._id] });
+    return { rm, capitao, sara, hana, equipe };
+  }
+
+  it("each member sees the module of their team's project; the testimony captain is a captain", async () => {
+    const { rm, capitao, sara } = await twoTeams();
+    await signInAsPanel(rm.membro);
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false });
+    await signInAsPanel(sara);
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: false, testemunho: true });
+    await signInAsPanel(capitao);
+    const eu = await readJson<PainelEu>(await getEu());
+    expect(eu.papeis.capitao).toBe(true);
+    expect(eu.modulos).toEqual({ rm: false, testemunho: true });
+  });
+
+  it("the captain sees every guest of the team, hands one to another member and deletes one", async () => {
+    const { rm, capitao, sara, hana } = await twoTeams();
+    const daSara = await createConvidado(sara._id, { nome: "Convidado da Sara" });
+    await createConvidado(hana._id, { nome: "Convidada da Hana" });
+    await createConvidado(rm.membro._id, { nome: "De outra equipe" });
+
+    await signInAsPanel(capitao);
+    const todos = await readJson<{ convidados: ConvidadoRow[]; responsaveis: { id: string; nome: string }[] }>(await list());
+    expect(todos.convidados.map((row) => row.nome).sort()).toEqual(["Convidada da Hana", "Convidado da Sara"]);
+    expect(todos.convidados[0].equipe?.nome).toBe("Equipe 01 – HJR");
+    // the captain's own name first, then the team
+    expect(todos.responsaveis.map((item) => item.nome)).toEqual(["Capitão do Testemunho", "Hana", "Sara"]);
+
+    // a new guest straight under a member of the team
+    const criado = await create({ nome: "Novo para a Hana", responsavelId: hana._id.toString() });
+    expect(criado.status).toBe(201);
+
+    // handing Sara's guest to Hana leaves a note on the timeline
+    const detalhe = await readJson<{ convidado: ConvidadoDetalhe }>(await detail(daSara._id.toString()));
+    expect(detalhe.convidado.podeGerir).toBe(true);
+    const moved = await readJson<{ convidado: ConvidadoDetalhe }>(await patch(daSara._id.toString(), { responsavelId: hana._id.toString(), proximoObjetivo: "Ligar no sábado" }));
+    expect(moved.convidado).toMatchObject({ responsavel: { id: hana._id.toString(), nome: "Hana" }, proximoObjetivo: "Ligar no sábado" });
+    expect(moved.convidado.acontecimentos[0]).toMatchObject({ tipo: "nota", texto: "Agora acompanhado(a) por Hana" });
+    // ... but not to someone outside the team
+    expect((await readJson<ErrorBody>(await patch(daSara._id.toString(), { responsavelId: rm.membro._id.toString() }))).code).toBe("OUTSIDE_SCOPE");
+
+    // deleting takes the timeline with it
+    expect((await remove(daSara._id.toString())).status).toBe(200);
+    expect(await HjConvidado.exists({ _id: daSara._id })).toBeNull();
+    expect(await HjAcontecimento.exists({ convidadoId: daSara._id })).toBeNull();
+  });
+
+  it("a plain member edits their own guest but neither hands it over nor touches a teammate's", async () => {
+    const { sara, hana } = await twoTeams();
+    const daSara = await createConvidado(sara._id, { nome: "Convidado da Sara" });
+    const daHana = await createConvidado(hana._id, { nome: "Convidada da Hana" });
+
+    await signInAsPanel(sara);
+    const proprio = await readJson<{ convidado: ConvidadoDetalhe }>(await detail(daSara._id.toString()));
+    expect(proprio.convidado).toMatchObject({ podeGerir: false, responsaveis: [] });
+    expect((await readJson<{ responsaveis: unknown[] }>(await list())).responsaveis).toEqual([]);
+    expect((await readJson<ErrorBody>(await patch(daSara._id.toString(), { responsavelId: hana._id.toString() }))).code).toBe("NOT_ALLOWED");
+    expect((await detail(daHana._id.toString())).status).toBe(404);
+    expect((await remove(daHana._id.toString())).status).toBe(404);
+    // their own guest they may delete
+    expect((await remove(daSara._id.toString())).status).toBe(200);
+  });
+it("a member of a testimony team only reads that project and team in the header", async () => {
+    const { sara } = await twoTeams();
+    await signInAsPanel(sara);
+    const eu = await readJson<PainelEu>(await getEu());
+    expect(eu.projeto?.nome).toBe("Testemunho");
+    expect(eu.equipe?.nome).toBe("Equipe 01 – HJR");
+  });
+
+  it("someone in an RM team and a testimony team sees both modules and leads only the team they captain", async () => {
+    const { rm, sara, equipe } = await twoTeams();
+    // the RM captain is a plain member of the testimony team
+    await equipe.updateOne({ $push: { membroIds: rm.capita._id } });
+    const daSara = await createConvidado(sara._id, { nome: "Convidado da Sara" });
+    const proprio = await createConvidado(rm.capita._id, { nome: "Convidado da Capitã" });
+
+    await signInAsPanel(rm.capita);
+    const eu = await readJson<PainelEu>(await getEu());
+    expect(eu.modulos).toEqual({ rm: true, testemunho: true });
+    expect(eu.papeis.capitao).toBe(true);
+    // the testimony teammates are not hers to manage
+    expect((await detail(daSara._id.toString())).status).toBe(404);
+    expect((await readJson<ErrorBody>(await patch(proprio._id.toString(), { responsavelId: sara._id.toString() }))).code).toBe("OUTSIDE_SCOPE");
+    expect((await readJson<ErrorBody>(await create({ nome: "Para a Sara", responsavelId: sara._id.toString() }))).code).toBe("OUTSIDE_SCOPE");
+    // her RM team still is
+    expect((await create({ nome: "Para o membro", responsavelId: rm.membro._id.toString() })).status).toBe(201);
+  });
+
+  it("a plain member cannot file a guest under a teammate", async () => {
+    const { sara, hana } = await twoTeams();
+    await signInAsPanel(sara);
+    const response = await create({ nome: "Para a Hana", responsavelId: hana._id.toString() });
+    expect(response.status).toBe(404);
+    expect((await readJson<ErrorBody>(response)).code).toBe("OUTSIDE_SCOPE");
+    expect(await HjConvidado.countDocuments({ responsavelId: hana._id })).toBe(0);
+  });
+});
+

@@ -164,28 +164,58 @@ export type PanelContext = {
   session: SessionPayload;
   user: UserDoc;
   hoje: string;
-  // the fundraising project: the active one, else the most recent
+  // the fundraising project: the one of the person's active RM team, else
+  // the active RM project, else the most recent
   projeto: ProjetoDoc | null;
   // the member's team in that project, if any
   equipe: EquipeDoc | null;
+  // the same pair for the testimony drive
+  projetoTestemunho: ProjetoDoc | null;
+  equipeTestemunho: EquipeDoc | null;
+  // whether the person works in an active project of each type right now
+  emProjetoAtivo: { rm: boolean; testemunho: boolean };
   papeis: Papeis;
 };
 
-// Only one project is active at a time, of either type (Victor,
-// 15/11/2026): switching one on switches the others off. These two
-// lookups read that from both sides.
+// Several projects may be active at once, of either type, and each team
+// works in its own (Victor, 07/12/2026 — replaces "one active at a time"
+// of 15/11/2026): some teams can be on an RM while others are on a
+// testimony drive. A member's panel follows their own team's project.
 
-// The active project of this type, or null when the active one is of the
-// other type (or none is).
+// The most recent active project of this type, or null when none is.
 export async function projetoAtivo(tipo: "arrecadacao" | "testemunho") {
   return (await HjProjeto.findOne({ tipo, ativo: true }).sort({ inicio: -1 }).lean()) as ProjetoDoc | null;
 }
 
-// The project of this type the panel talks about: the active one, else
-// the most recent — so teams, the captain's role and the history stay
-// while the course is on the other project.
+// The project of this type the panel talks about when no team decides it:
+// the most recent active one, else the most recent — so teams, the
+// captain's role and the history stay after a project ends.
 export async function activeProject(tipo: "arrecadacao" | "testemunho" = "arrecadacao") {
   return (await projetoAtivo(tipo)) ?? ((await HjProjeto.findOne({ tipo }).sort({ inicio: -1 }).lean()) as ProjetoDoc | null);
+}
+
+export async function activeProjects() {
+  return (await HjProjeto.find({ ativo: true }).sort({ inicio: -1 }).lean()) as ProjetoDoc[];
+}
+
+// The person's team and project of one type: their team in an active
+// project of that type, else their team in the fallback project.
+async function ladoDe(
+  userId: Types.ObjectId,
+  tipo: ProjetoDoc["tipo"],
+  ativos: ProjetoDoc[],
+  minhas: EquipeDoc[],
+): Promise<{ projeto: ProjetoDoc | null; equipe: EquipeDoc | null; ativo: boolean }> {
+  for (const projeto of ativos) {
+    if (projeto.tipo !== tipo) continue;
+    const equipe = minhas.find((item) => sameId(item.projetoId, projeto._id));
+    if (equipe) {
+      return { projeto, equipe, ativo: true };
+    }
+  }
+  const projeto = await activeProject(tipo);
+  const equipe = projeto ? ((await HjEquipe.findOne({ projetoId: projeto._id, membroIds: userId }).lean()) as EquipeDoc | null) : null;
+  return { projeto, equipe, ativo: false };
 }
 
 export async function loadContext(session: SessionPayload): Promise<PanelContext | null> {
@@ -194,43 +224,69 @@ export async function loadContext(session: SessionPayload): Promise<PanelContext
     return null;
   }
 
-  const projeto = await activeProject("arrecadacao");
-  const equipe = projeto
-    ? ((await HjEquipe.findOne({ projetoId: projeto._id, membroIds: user._id }).lean()) as EquipeDoc | null)
-    : null;
+  const ativos = await activeProjects();
+  const minhas = ativos.length
+    ? ((await HjEquipe.find({ projetoId: { $in: ativos.map((item) => item._id) }, membroIds: user._id }).lean()) as EquipeDoc[])
+    : [];
+  const rm = await ladoDe(user._id, "arrecadacao", ativos, minhas);
+  const testemunho = await ladoDe(user._id, "testemunho", ativos, minhas);
 
   const educador = user.role === "tutor";
   const papeis: Papeis = {
     membro: true,
-    capitao: Boolean(equipe && sameId(equipe.capitaoId, user._id)),
+    capitao: [rm.equipe, testemunho.equipe].some((equipe) => Boolean(equipe && sameId(equipe.capitaoId, user._id))),
     educador,
     administrador: educador && user.isAdmin === true,
   };
 
-  return { session, user, hoje: todayInBrazil(), projeto, equipe, papeis };
+  return {
+    session,
+    user,
+    hoje: todayInBrazil(),
+    projeto: rm.projeto,
+    equipe: rm.equipe,
+    projetoTestemunho: testemunho.projeto,
+    equipeTestemunho: testemunho.equipe,
+    emProjetoAtivo: { rm: rm.ativo, testemunho: testemunho.ativo },
+    papeis,
+  };
 }
 
-// Which modules a person sees in the switch. RM needs a running project
-// only for members; educators always see both. The testimony module
-// follows the administrator's setting: automatic (a drive is running),
-// always, or hidden (docs/painel/decisoes-pendentes.md, Milad 13/11).
+// Which modules a person sees in the switch. Educators always see both.
+// A member sees the module of the project their team works in: RM unless
+// their only active team is on a testimony drive; testimony when their
+// team is on one — or as the administrator sets it (always / hidden,
+// docs/painel/decisoes-pendentes.md, Milad 13/11).
 export async function modulosDe(context: PanelContext): Promise<Modulos> {
   if (context.papeis.educador) {
     return { rm: true, testemunho: true };
   }
   const config = await hjConfiguracao();
   const testemunho =
-    config.modulos.testemunho === "visivel" ? true : config.modulos.testemunho === "oculto" ? false : (await projetoAtivo("testemunho")) !== null;
-  return { rm: true, testemunho };
+    config.modulos.testemunho === "visivel" ? true : config.modulos.testemunho === "oculto" ? false : context.emProjetoAtivo.testemunho;
+  const rm = context.emProjetoAtivo.rm || !context.emProjetoAtivo.testemunho;
+  return { rm, testemunho };
+}
+
+// The projects whose teams the person's screens count: every active one,
+// plus the two the context falls back to.
+export async function projetosEmFoco(context: PanelContext) {
+  const ids = new Map<string, Types.ObjectId>();
+  for (const projeto of [...(await activeProjects()), context.projeto, context.projetoTestemunho]) {
+    if (projeto) ids.set(projeto._id.toString(), projeto._id);
+  }
+  return [...ids.values()];
 }
 
 // Teams whose members a person may follow: their own as captain; every
 // team of the project as educator or administrator (docs/painel/P4:
 // "educador/administrador, todos"). Validating a report is narrower — see
-// canValidate.
-export async function teamsInScope(context: PanelContext, projetoId?: Types.ObjectId | null) {
+// canValidate. `projetoId` may be one project or several.
+export async function teamsInScope(context: PanelContext, projetoId?: Types.ObjectId | Types.ObjectId[] | null) {
   const filter: Record<string, unknown> = {};
-  if (projetoId) {
+  if (Array.isArray(projetoId)) {
+    filter.projetoId = { $in: projetoId };
+  } else if (projetoId) {
     filter.projetoId = projetoId;
   }
   if (context.papeis.administrador || context.papeis.educador) {
@@ -408,16 +464,24 @@ export function convidadoRow(
 // `equipes` also carries the person's own team, so their guests show it.
 export async function membersInScope(context: PanelContext) {
   const ids = new Set<string>([context.user._id.toString()]);
-  const followed = await teamsInScope(context, context.projeto?._id ?? null);
+  const followed = await teamsInScope(context, await projetosEmFoco(context));
   for (const equipe of followed) {
     for (const id of equipe.membroIds) {
       ids.add(String(id));
     }
   }
   const equipes = [...followed];
-  if (context.equipe && !equipes.some((equipe) => sameId(equipe._id, context.equipe!._id))) {
-    equipes.push(context.equipe);
+  for (const own of [context.equipeTestemunho, context.equipe]) {
+    if (own && !equipes.some((equipe) => sameId(equipe._id, own._id))) {
+      equipes.push(own);
+    }
   }
+  // guests belong to the testimony: a member in teams of both kinds shows
+  // under the testimony one (equipeLookup keeps the last team it meets)
+  const testemunhoIds = new Set(
+    [...(await activeProjects()), context.projetoTestemunho].filter((item) => item?.tipo === "testemunho").map((item) => item!._id.toString()),
+  );
+  equipes.sort((a, b) => Number(testemunhoIds.has(String(a.projetoId))) - Number(testemunhoIds.has(String(b.projetoId))));
   if (context.papeis.administrador) {
     const everyone = (await AcademyUser.find().select("_id").lean()) as { _id: Types.ObjectId }[];
     for (const user of everyone) {
@@ -444,4 +508,36 @@ export async function guestsOf(ids: Iterable<string>) {
 
 export async function reportsOf(projetoId: Types.ObjectId, filter: Record<string, unknown> = {}) {
   return (await HjRelatorio.find({ projetoId, ...filter }).sort({ data: 1 }).lean()) as RelatorioDoc[];
+}
+
+// Who may manage a guest beyond its own member — change the details,
+// hand it to another member of the team, delete it: the captain of the
+// member's team, an educator, an administrator (Victor, 07/12/2026: the
+// testimony captain sees and manages every guest of the team).
+export function podeGerirConvidado(context: PanelContext, responsavelId: Types.ObjectId | string, equipes: EquipeDoc[]) {
+  if (context.papeis.educador || context.papeis.administrador) {
+    return true;
+  }
+  return equipes.some(
+    (equipe) => sameId(equipe.capitaoId, context.user._id) && equipe.membroIds.some((id) => sameId(id, responsavelId)),
+  );
+}
+
+// The members a guest may be filed under by this person: everyone in the
+// teams they lead or follow (their own name first), none for a plain member.
+export async function responsaveisPossiveis(context: PanelContext, equipes: EquipeDoc[]): Promise<PessoaRef[]> {
+  const lideradas =
+    context.papeis.educador || context.papeis.administrador
+      ? equipes
+      : equipes.filter((equipe) => sameId(equipe.capitaoId, context.user._id));
+  if (lideradas.length === 0) {
+    return [];
+  }
+  const ids = new Set(lideradas.flatMap((equipe) => equipe.membroIds.map(String)));
+  ids.delete(context.user._id.toString());
+  const users = await usersById(ids);
+  const outros = [...users.values()]
+    .map((user) => ({ id: user._id.toString(), nome: user.fullName }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
+  return [{ id: context.user._id.toString(), nome: context.user.fullName }, ...outros];
 }

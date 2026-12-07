@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowLeft, Check, FileSignature, Heart, MessageCircle, Pencil, StickyNote, Waves } from "lucide-react";
+import { ArrowLeft, Check, FileSignature, Heart, MessageCircle, Pencil, StickyNote, Trash2, Waves } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +10,7 @@ import { useLocale } from "@/components/academy/locale-provider";
 import { describeError, useApi } from "@/components/academy/use-api";
 import { Card, Eyebrow, Failed, LoadingBlock, fmtRelativeDay } from "@/components/painel/bits";
 import { EtapaChip } from "@/components/painel/convidados-screen";
-import { usePainelMessages } from "@/components/painel/use-painel";
+import { usePainelEu, usePainelMessages } from "@/components/painel/use-painel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -286,17 +287,22 @@ function EditarConvidado({ open, onOpenChange, guest, onSaved }: { open: boolean
 function EditarConvidadoForm({ guest, onSaved, onClose }: { guest: ConvidadoDetalhe; onSaved: (guest: ConvidadoDetalhe) => void; onClose: () => void }) {
   const t = usePainelMessages();
   const { t: ta } = useLocale();
+  const eu = usePainelEu();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ nome: guest.nome, telefone: guest.telefone, cidade: guest.cidade, origem: guest.origem, proximoObjetivo: guest.proximoObjetivo, notas: guest.notas, conferencias: String(guest.conferencias), datas: { ...guest.datas } });
+  // the member who follows the guest, the team's captain or an educator may delete it
+  const podeApagar = guest.podeGerir || eu?.id === guest.responsavel.id;
+  const [form, setForm] = useState({ responsavelId: guest.responsavel.id, nome: guest.nome, telefone: guest.telefone, cidade: guest.cidade, origem: guest.origem, proximoObjetivo: guest.proximoObjetivo, notas: guest.notas, conferencias: String(guest.conferencias), datas: { ...guest.datas } });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     try {
       const datas = Object.fromEntries(Object.entries(form.datas).map(([key, value]) => [key, value || null]));
+      const { responsavelId, ...rest } = form;
       const reply = await api<{ convidado: ConvidadoDetalhe }>(`/api/painel/convidados/${guest.id}`, {
         method: "PATCH",
-        body: { ...form, conferencias: Number(form.conferencias) || 0, datas },
+        body: { ...rest, conferencias: Number(form.conferencias) || 0, datas, ...(responsavelId !== guest.responsavel.id ? { responsavelId } : {}) },
       });
       toast.success(t.testemunho.saved);
       onSaved(reply.convidado);
@@ -308,6 +314,20 @@ function EditarConvidadoForm({ guest, onSaved, onClose }: { guest: ConvidadoDeta
     }
   }
 
+  async function apagar() {
+    if (!window.confirm(t.testemunho.removeConfirm(guest.nome))) return;
+    setBusy(true);
+    try {
+      await api(`/api/painel/convidados/${guest.id}`, { method: "DELETE" });
+      toast.success(t.testemunho.removed);
+      onClose();
+      router.push(window.location.pathname.startsWith("/admin") ? "/admin/testemunho" : "/painel/testemunho");
+    } catch (error) {
+      toast.error(describeError(error, ta));
+      setBusy(false);
+    }
+  }
+
   return (
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -315,6 +335,24 @@ function EditarConvidadoForm({ guest, onSaved, onClose }: { guest: ConvidadoDeta
               <Label htmlFor="e-nome">{t.testemunho.name}</Label>
               <Input id="e-nome" required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} />
             </div>
+            {guest.podeGerir && guest.responsaveis.length > 1 ? (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="e-responsavel">{t.testemunho.responsible}</Label>
+                <select
+                  id="e-responsavel"
+                  className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  value={form.responsavelId}
+                  onChange={(event) => setForm({ ...form, responsavelId: event.target.value })}
+                >
+                  {(guest.responsaveis.some((item) => item.id === guest.responsavel.id) ? guest.responsaveis : [guest.responsavel, ...guest.responsaveis]).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nome}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">{t.testemunho.responsibleHint}</p>
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="e-telefone">{t.testemunho.phone}</Label>
               <Input id="e-telefone" value={form.telefone} onChange={(event) => setForm({ ...form, telefone: event.target.value })} />
@@ -351,13 +389,23 @@ function EditarConvidadoForm({ guest, onSaved, onClose }: { guest: ConvidadoDeta
             <Label htmlFor="e-notas">{t.testemunho.notes}</Label>
             <Textarea id="e-notas" rows={3} value={form.notas} onChange={(event) => setForm({ ...form, notas: event.target.value })} />
           </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? t.common.saving : t.common.save}
-            </Button>
+          <DialogFooter className="gap-2 sm:justify-between">
+            {podeApagar ? (
+              <Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => void apagar()}>
+                <Trash2 className="h-4 w-4" />
+                {t.testemunho.remove}
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={onClose}>
+                {t.common.cancel}
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? t.common.saving : t.common.save}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
   );

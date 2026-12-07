@@ -7,7 +7,7 @@ import type { ProjetoBody } from "@/lib/hj/types";
 import { HjEquipe } from "@/models/hj-equipe";
 import { HjProjeto } from "@/models/hj-projeto";
 
-import { projetosAdmin, soEsteAtivo, validateProject } from "../_lib/projetos";
+import { projetosAdmin, validateProject } from "../_lib/projetos";
 import { adminContext, educatorContext } from "../_lib/shared";
 
 export async function GET() {
@@ -39,10 +39,8 @@ export async function POST(request: Request) {
       return jsonError("Projeto de origem inválido", 400, { code: "INVALID_SOURCE" });
     }
 
+    // several projects may be active at once, each with its teams (Victor, 07/12/2026)
     const created = await HjProjeto.create(validated.value);
-    if (created.ativo) {
-      await soEsteAtivo(created._id);
-    }
 
     let equipesCopiadas = 0;
     if (body.copiarEquipesDe) {

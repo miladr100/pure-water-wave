@@ -2,7 +2,8 @@ import { Types } from "mongoose";
 
 import { equipesAdmin } from "@/app/api/admin/hj/_lib/equipes";
 import { isIsoDay } from "@/lib/hj/dates";
-import { despesasItensDe, usersById, type PanelContext, type RelatorioDoc } from "@/lib/hj/data";
+import { despesasItensDe, projetosEmFoco, sameId, usersById, type PanelContext, type ProjetoDoc, type RelatorioDoc } from "@/lib/hj/data";
+import { HjProjeto } from "@/models/hj-projeto";
 import type { EquipeAdmin } from "@/lib/hj/types";
 import { HjContabComprovante } from "@/models/hj-contab-comprovante";
 import { HjContabConfig } from "@/models/hj-contab-config";
@@ -102,13 +103,27 @@ export async function veTudo(context: PanelContext) {
   return (await lerConfig()).veTodas.includes(String(context.user._id));
 }
 
+// The teams that keep a book: those of every project running now — RM and
+// testimony side by side, each team in its own (Victor, 07/12/2026). One
+// project at a time: loading the areas in parallel races (see below).
+async function equipesContabeis(context: PanelContext) {
+  const projetos = (await HjProjeto.find({ _id: { $in: await projetosEmFoco(context) } }).sort({ inicio: -1 }).lean()) as ProjetoDoc[];
+  const equipes: EquipeAdmin[] = [];
+  for (const projeto of projetos) {
+    equipes.push(...(await equipesAdmin(projeto)));
+  }
+  return equipes;
+}
+
 // Which books a person sees from one side of the panel. The captain sees the
 // book of their team (painel); educators see the teams they look after, and
 // everything when allowed (admin).
 export async function acessoContabil(context: PanelContext, lado: Lado, carregadas?: EquipeAdmin[]): Promise<Acesso> {
-  const equipes = carregadas ?? (context.projeto ? await equipesAdmin(context.projeto) : []);
+  const equipes = carregadas ?? (await equipesContabeis(context));
   if (lado === "painel") {
-    const minha = context.papeis.capitao && context.equipe ? equipes.find((item) => item.id === String(context.equipe?._id)) : undefined;
+    // the team the person captains, on the RM or on the testimony drive
+    const liderada = [context.equipe, context.equipeTestemunho].find((equipe) => equipe && sameId(equipe.capitaoId, context.user._id));
+    const minha = liderada ? equipes.find((item) => item.id === String(liderada._id)) : undefined;
     return { lado, livros: minha ? [projetoDe(minha)] : [], grupos: [], veTudo: false };
   }
   if (!context.papeis.educador) {
@@ -146,7 +161,7 @@ export async function acessoContabil(context: PanelContext, lado: Lado, carregad
 export async function livrosPermitidos(context: PanelContext) {
   // as equipes uma vez só: carregá-las duas vezes em paralelo disputava a
   // criação das áreas padrão (AreasTree.load) e uma das duas falhava
-  const equipes = context.projeto ? await equipesAdmin(context.projeto) : [];
+  const equipes = await equipesContabeis(context);
   const painel = await acessoContabil(context, "painel", equipes);
   const admin = await acessoContabil(context, "admin", equipes);
   const map = new Map<string, ProjetoContabil>();

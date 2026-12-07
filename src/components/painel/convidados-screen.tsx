@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/academy/api-client";
 import { fmtDia, todayInBrazil } from "@/lib/hj/dates";
 import { ETAPA_LABELS, ETAPA_ORDEM } from "@/lib/hj/testemunho";
-import type { ConvidadoEtapa, ConvidadoRow, OrientacaoRow } from "@/lib/hj/types";
+import type { ConvidadoEtapa, ConvidadoRow, OrientacaoRow, PessoaRef } from "@/lib/hj/types";
 import { cn } from "@/lib/utils";
 
 const selectClass =
@@ -38,7 +38,7 @@ export function ConvidadosScreen({ base }: { base: "/painel/testemunho" | "/admi
   const eu = usePainelEu();
   const admin = base === "/admin/testemunho";
   const [escopo, setEscopo] = useState<"meus" | "todos">(admin ? "todos" : "meus");
-  const list = useApi<{ convidados: ConvidadoRow[]; metaInterna: OrientacaoRow | null }>(`/api/painel/convidados?escopo=${escopo}`);
+  const list = useApi<{ convidados: ConvidadoRow[]; metaInterna: OrientacaoRow | null; responsaveis: PessoaRef[] }>(`/api/painel/convidados?escopo=${escopo}`);
   const [busca, setBusca] = useState("");
   const [etapa, setEtapa] = useState<ConvidadoEtapa | "">("");
   const [soAlertas, setSoAlertas] = useState(false);
@@ -85,7 +85,7 @@ export function ConvidadosScreen({ base }: { base: "/painel/testemunho" | "/admi
                 ))}
               </div>
             ) : null}
-            <NovoConvidado onCreated={() => list.reload()} />
+            <NovoConvidado responsaveis={list.data?.responsaveis ?? []} onCreated={() => list.reload()} />
           </>
         }
       />
@@ -166,12 +166,15 @@ export function ConvidadosScreen({ base }: { base: "/painel/testemunho" | "/admi
   );
 }
 
-export function NovoConvidado({ onCreated }: { onCreated: (row: ConvidadoRow) => void }) {
+// `responsaveis`: the members a captain or educator may file the guest
+// under (their own name first); empty for a plain member.
+export function NovoConvidado({ onCreated, responsaveis = [] }: { onCreated: (row: ConvidadoRow) => void; responsaveis?: PessoaRef[] }) {
   const t = usePainelMessages();
   const { t: ta } = useLocale();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ nome: "", telefone: "", cidade: "", origem: "", etapa: "pre_gateway" as ConvidadoEtapa, primeiroContato: todayInBrazil(), proximoObjetivo: "", notas: "" });
+  const [responsavelId, setResponsavelId] = useState("");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -179,11 +182,12 @@ export function NovoConvidado({ onCreated }: { onCreated: (row: ConvidadoRow) =>
     try {
       const reply = await api<{ convidado: ConvidadoRow }>("/api/painel/convidados", {
         method: "POST",
-        body: { ...form, datas: { primeiroContato: form.primeiroContato } },
+        body: { ...form, datas: { primeiroContato: form.primeiroContato }, ...(responsavelId ? { responsavelId } : {}) },
       });
       toast.success(t.testemunho.created);
       setOpen(false);
       setForm({ nome: "", telefone: "", cidade: "", origem: "", etapa: "pre_gateway", primeiroContato: todayInBrazil(), proximoObjetivo: "", notas: "" });
+      setResponsavelId("");
       onCreated(reply.convidado);
     } catch (error) {
       toast.error(describeError(error, ta));
@@ -209,6 +213,18 @@ export function NovoConvidado({ onCreated }: { onCreated: (row: ConvidadoRow) =>
             <Label htmlFor="nome">{t.testemunho.name}</Label>
             <Input id="nome" required autoFocus value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} />
           </div>
+          {responsaveis.length > 1 ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="responsavel">{t.testemunho.responsible}</Label>
+              <select id="responsavel" className={cn(selectClass, "w-full")} value={responsavelId || responsaveis[0].id} onChange={(event) => setResponsavelId(event.target.value)}>
+                {responsaveis.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="telefone">{t.testemunho.phone}</Label>

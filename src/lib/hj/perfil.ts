@@ -91,17 +91,22 @@ export function anosDesde(desde: string | null, hoje: string): number | null {
 }
 
 // The one line under the name in the people list, per program: HJ
-// Academy shows the course, Pure Water the years as a member, HJ Rang the
-// Cheon Bo family (educators only — the list is theirs).
+// Academy shows the course, Pure Water the years as a member, HJ Rang
+// whether they are second generation or a "filho Jacob" (Yeseong,
+// 05/12/2026) and the Cheon Bo family (educators only — the list is theirs).
 export function resumoDe(perfil: HjPerfil, confidencial: HjConfidencial | null, hoje: string): string {
   switch (perfil.programa) {
     case "HJA":
       return perfil.cursoUniversitario ? `Formado(a) em ${perfil.cursoUniversitario}` : "";
     case "HJR": {
-      if (!confidencial || confidencial.familiaCheonBo === null) {
+      if (!confidencial) {
         return "";
       }
-      return confidencial.familiaCheonBo ? "Família Cheon Bo" : "Não é família Cheon Bo";
+      const partes = [
+        geracaoDe(confidencial.segundaGeracao),
+        confidencial.familiaCheonBo === null ? null : confidencial.familiaCheonBo ? "Família Cheon Bo" : "Não é família Cheon Bo",
+      ];
+      return partes.filter(Boolean).join(" · ");
     }
     case "PW": {
       const anos = anosDesde(perfil.membroDesde, hoje);
@@ -113,6 +118,12 @@ export function resumoDe(perfil: HjPerfil, confidencial: HjConfidencial | null, 
     default:
       return perfil.formacao;
   }
+}
+
+// Second generation, or a "filho Jacob" (whose parents are not blessed):
+// the field `segundaGeracao` read as the two sides HJ Rang tells apart.
+export function geracaoDe(segundaGeracao: boolean | null): string | null {
+  return segundaGeracao === null ? null : segundaGeracao ? "2ª geração" : "Filho Jacob";
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;

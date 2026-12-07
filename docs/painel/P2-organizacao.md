@@ -56,8 +56,8 @@ educador responsável, capitão (membro da equipe), membros[], país/cidade
 
 **Critérios de aceite**
 - **Dado** nome, tipo, início e fim **quando** salvo **então** o projeto fica em rascunho; um botão "dividir em períodos de N dias" cria períodos consecutivos (o último pode ser menor); períodos podem ser editados à mão sem sobrepor.
-- Só **um** projeto fica **ativo** por vez, de qualquer tipo (Victor, 15/11/2026: nunca há RM e testemunho ativos juntos). Ativar um projeto — ao criar ou ao editar — desativa o que estava ativo; o formulário avisa qual. Um projeto novo começa desativado quando já há outro ativo.
-- O último projeto de cada tipo continua sendo consultado mesmo desativado (equipes, capitães, histórico, caixa), mas o relatório diário só é aceito enquanto o projeto de arrecadação é o ativo.
+- Vários projetos podem ficar **ativos** ao mesmo tempo, de qualquer tipo (Victor, 07/12/2026; substitui a regra de 15/11 de um só ativo): equipes de um projeto de RM e equipes de um de testemunho trabalham em paralelo. Ativar um projeto não desativa os outros. Um projeto novo começa ativo.
+- O último projeto de cada tipo continua sendo consultado mesmo desativado (equipes, capitães, histórico, caixa), mas o relatório diário só é aceito num projeto de arrecadação ativo.
 - Ativar um projeto de arrecadação exige: moeda, pelo menos um produto, meta diária inicial. Metas por programa são opcionais.
 - Encerrar um projeto bloqueia novos relatórios e novas equipes nele; os dados ficam para consulta e exportação.
 - Mudar datas de um projeto ativo não pode deixar relatórios já enviados fora do intervalo.
@@ -71,6 +71,8 @@ educador responsável, capitão (membro da equipe), membros[], país/cidade
 - Definir o capitão entre os membros da equipe. Sem capitão a equipe mostra "Capitão pendente".
 - Mover um membro de uma equipe para outra, no mesmo projeto: os relatórios já enviados ficam com a equipe antiga (o relatório grava a equipe do momento).
 - "Copiar equipes do projeto …" cria as equipes com os mesmos membros e capitães, ignorando pessoas inativas.
+- A tela Equipes tem um seletor de projeto (todos os projetos, os ativos primeiro). O diálogo da equipe tem o campo **Projeto**: mudar move a equipe para outro projeto (07/12/2026). Uma equipe que já tem relatórios de RM no projeto atual não muda (`HAS_REPORTS`), e a mudança respeita as regras do projeto de destino: ninguém fica em duas equipes do mesmo projeto (`MEMBER_ELSEWHERE`).
+- Uma pessoa pode estar numa equipe de RM e numa de testemunho ao mesmo tempo; o painel mostra os módulos dos projetos das suas equipes.
 - Um membro sem equipe no projeto ativo pode usar a academia e cadastrar convidados, mas **não** envia relatório diário (o relatório exige equipe). O educador é avisado na lista de membros ("sem equipe").
 
 ### US-P2-04 — Trocar capitão

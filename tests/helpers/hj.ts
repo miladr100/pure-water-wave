@@ -141,13 +141,13 @@ export async function createConvidado(
 }
 
 // A whole team in one go: a captain, two members, their educator, the
-// project they belong to.
-export async function createTeamSetup() {
+// project they belong to (an RM unless `tipo` says testimony).
+export async function createTeamSetup(options: { tipo?: "arrecadacao" | "testemunho" } = {}) {
   const educador = await createEducator("Educador da Equipe");
   const capita = await createMember("Capitã da Equipe");
   const membro = await createMember("Membro da Equipe");
   const colega = await createMember("Colega da Equipe");
-  const projeto = await createProjeto();
+  const projeto = await createProjeto(options.tipo ? { tipo: options.tipo } : {});
   const equipe = await createEquipe(projeto._id, {
     educadorId: educador._id,
     capitaoId: capita._id,

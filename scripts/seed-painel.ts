@@ -101,6 +101,21 @@ const NAMED_HJA_01: Person[] = [
   { email: "luana.membro", nome: "Luana Costa", role: "student", cidade: "São Paulo" },
 ];
 
+// The testimony side of the demo: Equipe 01 – HJR works in the testimony
+// project, with a captain and a member the group can log in as.
+const NAMED_HJR_01: Person[] = [
+  { email: "lucas.capitao", nome: "Lucas Andrade", role: "student", cidade: "Campinas" },
+  { email: "sara.membro", nome: "Sara Kim", role: "student", cidade: "Campinas" },
+  { email: "hana.membro", nome: "Hana Choi", role: "student", cidade: "Jundiaí" },
+  { email: "mateus.membro", nome: "Mateus Ribeiro", role: "student", cidade: "Campinas" },
+  { email: "nara.membro", nome: "Nara Yamamoto", role: "student", cidade: "Valinhos" },
+  { email: "joel.membro", nome: "Joel Teixeira", role: "student", cidade: "Campinas" },
+];
+
+// Each team works in its own project (Victor, 07/12/2026): HJ Rang is on
+// the testimony drive, the other programs on the RM.
+const PROGRAMA_NO_TESTEMUNHO: HjPrograma = "HJR";
+
 const FIRST = ["Lucas", "Mariana", "Gabriel", "Beatriz", "Rafael", "Camila", "Thiago", "Larissa", "Felipe", "Isabela", "Bruno", "Letícia", "Daniel", "Amanda", "Mateus", "Juliana", "Guilherme", "Fernanda", "Vinícius", "Natália", "Leonardo", "Carolina", "Eduardo", "Gabriela", "Henrique", "Bianca", "Rodrigo", "Aline", "Diego", "Vanessa", "Caio", "Renata", "Igor", "Patrícia", "Samuel", "Tatiane", "André", "Priscila", "Victor", "Débora", "Jonathan", "Raquel", "Otávio", "Sabrina", "Murilo", "Lívia", "Nicolas", "Yasmin", "Arthur", "Helena", "Davi", "Sofia", "Heitor", "Laura", "Enzo", "Valentina", "Miguel", "Clara", "Theo", "Alice", "Benjamin", "Manuela", "Joaquim", "Cecília", "Hyun-woo", "Ji-eun", "Min-jun", "Soo-ah", "Kenji", "Yuki"];
 const LAST = ["Oliveira", "Santos", "Ferreira", "Rodrigues", "Almeida", "Carvalho", "Gomes", "Martins", "Araújo", "Ribeiro", "Barbosa", "Rocha", "Dias", "Moreira", "Nunes", "Mendes", "Cardoso", "Teixeira", "Correia", "Pinto", "Lopes", "Castro", "Ramos", "Freitas", "Kim", "Park", "Choi", "Yamamoto", "Sato", "Tanaka", "Batista", "Monteiro", "Vieira", "Cunha", "Melo", "Campos", "Duarte", "Reis", "Fonseca", "Machado"];
 
@@ -138,7 +153,9 @@ function buildTeams(): { spec: TeamSpec; membros: Person[] }[] {
       const membros: Person[] =
         programa.programa === "HJA" && n === 1
           ? [...NAMED_HJA_01]
-          : Array.from({ length: tamanho }, () => nextPerson(programa.cidades));
+          : programa.programa === "HJR" && n === 1
+            ? [...NAMED_HJR_01]
+            : Array.from({ length: tamanho }, () => nextPerson(programa.cidades));
       teams.push({ spec: { nome, programa: programa.programa, educador, tamanho: membros.length, cidades: programa.cidades }, membros });
     }
   }
@@ -294,15 +311,14 @@ async function main() {
     metasPrograma: [],
   });
 
-  // Only one project is active at a time (Victor, 15/11/2026): the demo
-  // starts on the RM; switching the testimony on in Organização moves the
-  // whole panel to it.
-  await HjProjeto.create({
+  // Several projects run at once, each with its teams (Victor, 07/12/2026):
+  // the RM above and this testimony drive, where the HJ Rang teams work.
+  const projetoTestemunho = await HjProjeto.create({
     nome: `Testemunho ${year}`,
     tipo: "testemunho",
     inicio: `${year}-01-01`,
     fim: `${year}-12-31`,
-    ativo: false,
+    ativo: true,
     diasDescanso: [],
   });
 
@@ -343,8 +359,9 @@ async function main() {
 
   for (const team of teams) {
     const capitao = team.membros[0];
+    const noTestemunho = team.spec.programa === PROGRAMA_NO_TESTEMUNHO;
     const equipe = await HjEquipe.create({
-      projetoId: projeto._id,
+      projetoId: noTestemunho ? projetoTestemunho._id : projeto._id,
       nome: team.spec.nome,
       programa: team.spec.programa,
       educadorId: ids.get(team.spec.educador),
@@ -354,6 +371,8 @@ async function main() {
       areaId: locais.get(team.spec.cidades[(parseInt(team.spec.nome.replace(/\D/g, ""), 10) - 1) % team.spec.cidades.length]) ?? null,
     });
 
+    // a testimony team sends no RM reports
+    if (noTestemunho) continue;
     const docs: Record<string, unknown>[] = [];
     for (const [index, member] of team.membros.entries()) {
       const membroId = ids.get(member.email)!;
@@ -433,24 +452,25 @@ async function main() {
     );
   }
 
-  // Guests across the journey: Ana's hand-picked set, then one to three
-  // for about half of everyone else.
+  // Guests across the journey, on the testimony teams: Sara's hand-picked
+  // set, then one to three for about half of everyone else.
   type GuestSpec = { owner: string; nome: string; etapa: ConvidadoEtapa; conferencias?: number; diasAtras: number; gatewayAtras?: number; ficha?: boolean; cidade?: string };
   const guests: GuestSpec[] = [
-    { owner: "ana.membro", nome: "João Martins", etapa: "pre_gateway", diasAtras: 8 },
-    { owner: "ana.membro", nome: "Carla Pinto", etapa: "gateway", diasAtras: 3, gatewayAtras: 16, ficha: true },
-    { owner: "ana.membro", nome: "Rafael Freitas", etapa: "gateway", diasAtras: 2, gatewayAtras: 5, ficha: false },
-    { owner: "ana.membro", nome: "Marina Lopes", etapa: "sistema1", conferencias: 7, diasAtras: 1, gatewayAtras: 40, ficha: true },
-    { owner: "ana.membro", nome: "Tiago Ramos", etapa: "sistema1", conferencias: 16, diasAtras: 4, gatewayAtras: 90, ficha: true },
-    { owner: "ana.membro", nome: "Paula Nunes", etapa: "sistema2", diasAtras: 6, gatewayAtras: 150, ficha: true },
-    { owner: "ana.membro", nome: "Vitor Hugo", etapa: "jardim", diasAtras: 20, gatewayAtras: 300, ficha: true },
-    { owner: "bia.capita", nome: "Renata Alves", etapa: "sistema1", conferencias: 3, diasAtras: 2, gatewayAtras: 20, ficha: true },
-    { owner: "bia.capita", nome: "Eduardo Sato", etapa: "pre_gateway", diasAtras: 1 },
+    { owner: "sara.membro", nome: "João Martins", etapa: "pre_gateway", diasAtras: 8 },
+    { owner: "sara.membro", nome: "Carla Pinto", etapa: "gateway", diasAtras: 3, gatewayAtras: 16, ficha: true },
+    { owner: "sara.membro", nome: "Rafael Freitas", etapa: "gateway", diasAtras: 2, gatewayAtras: 5, ficha: false },
+    { owner: "sara.membro", nome: "Marina Lopes", etapa: "sistema1", conferencias: 7, diasAtras: 1, gatewayAtras: 40, ficha: true },
+    { owner: "sara.membro", nome: "Tiago Ramos", etapa: "sistema1", conferencias: 16, diasAtras: 4, gatewayAtras: 90, ficha: true },
+    { owner: "sara.membro", nome: "Paula Nunes", etapa: "sistema2", diasAtras: 6, gatewayAtras: 150, ficha: true },
+    { owner: "sara.membro", nome: "Vitor Hugo", etapa: "jardim", diasAtras: 20, gatewayAtras: 300, ficha: true },
+    { owner: "lucas.capitao", nome: "Renata Alves", etapa: "sistema1", conferencias: 3, diasAtras: 2, gatewayAtras: 20, ficha: true },
+    { owner: "lucas.capitao", nome: "Eduardo Sato", etapa: "pre_gateway", diasAtras: 1 },
   ];
   const ETAPAS: ConvidadoEtapa[] = ["pre_gateway", "pre_gateway", "gateway", "gateway", "sistema1", "sistema1", "sistema1", "sistema2", "jardim"];
   for (const team of teams) {
+    if (team.spec.programa !== PROGRAMA_NO_TESTEMUNHO) continue;
     for (const member of team.membros) {
-      if (member.email === "ana.membro" || member.email === "bia.capita" || random() < 0.5) continue;
+      if (member.email === "sara.membro" || member.email === "lucas.capitao" || random() < 0.5) continue;
       const count = 1 + Math.floor(random() * 3);
       for (let i = 0; i < count; i += 1) {
         const etapa = pick(ETAPAS);
@@ -514,24 +534,23 @@ async function main() {
     await HjAcontecimento.insertMany(events.map((event) => ({ convidadoId: doc._id, autorId: ids.get(guest.owner), ...event })));
   }
 
-  // Equipe 01 – HJA's cash box and two meeting requests, so the screens
-  // have something to show.
-  const equipe01 = await HjEquipe.findOne({ projetoId: projeto._id, nome: "Equipe 01 – HJA" }).lean();
+  // Equipe 01 – HJR's cash box (it is on the testimony drive) and two
+  // meeting requests, so the screens have something to show.
+  const equipe01 = await HjEquipe.findOne({ projetoId: projetoTestemunho._id, nome: "Equipe 01 – HJR" }).lean();
   if (equipe01) {
     await HjEquipe.updateOne({ _id: equipe01._id }, { $set: { taxaEstadiaCents: 2500 } });
-    const projetoTestemunho = await HjProjeto.findOne({ tipo: "testemunho" }).sort({ inicio: -1 }).lean();
-    const capitaId = ids.get("bia.capita");
+    const capitaId = ids.get("lucas.capitao");
     await HjLancamento.insertMany([
-      { equipeId: equipe01._id, projetoId: projetoTestemunho?._id ?? null, data: addDays(hoje, -6), tipo: "entrada", categoria: "rm", valorCents: 185000, descricao: "RM da semana", autorId: capitaId, automatico: false },
-      { equipeId: equipe01._id, projetoId: projetoTestemunho?._id ?? null, data: addDays(hoje, -5), tipo: "entrada", categoria: "doacao", valorCents: 30000, descricao: "Doação de um membro da igreja", autorId: capitaId, automatico: false },
-      { equipeId: equipe01._id, projetoId: projetoTestemunho?._id ?? null, data: addDays(hoje, -3), tipo: "saida", categoria: "alimentacao", valorCents: 42380, descricao: "Mercado da semana", autorId: capitaId, automatico: false },
-      { equipeId: equipe01._id, projetoId: projetoTestemunho?._id ?? null, data: addDays(hoje, -2), tipo: "saida", categoria: "transporte", valorCents: 9600, descricao: "Passagens", autorId: capitaId, automatico: false },
-      { equipeId: equipe01._id, projetoId: projetoTestemunho?._id ?? null, data: addDays(hoje, -1), tipo: "saida", categoria: "estadia", valorCents: 6 * 7 * 2500, descricao: "Estadia · 6 membros × 7 dias", autorId: capitaId, automatico: true, periodo: { inicio: addDays(hoje, -7), fim: addDays(hoje, -1) } },
+      { equipeId: equipe01._id, projetoId: projetoTestemunho._id, data: addDays(hoje, -6), tipo: "entrada", categoria: "rm", valorCents: 185000, descricao: "RM da semana", autorId: capitaId, automatico: false },
+      { equipeId: equipe01._id, projetoId: projetoTestemunho._id, data: addDays(hoje, -5), tipo: "entrada", categoria: "doacao", valorCents: 30000, descricao: "Doação de um membro da igreja", autorId: capitaId, automatico: false },
+      { equipeId: equipe01._id, projetoId: projetoTestemunho._id, data: addDays(hoje, -3), tipo: "saida", categoria: "alimentacao", valorCents: 42380, descricao: "Mercado da semana", autorId: capitaId, automatico: false },
+      { equipeId: equipe01._id, projetoId: projetoTestemunho._id, data: addDays(hoje, -2), tipo: "saida", categoria: "transporte", valorCents: 9600, descricao: "Passagens", autorId: capitaId, automatico: false },
+      { equipeId: equipe01._id, projetoId: projetoTestemunho._id, data: addDays(hoje, -1), tipo: "saida", categoria: "estadia", valorCents: 6 * 7 * 2500, descricao: "Estadia · 6 membros × 7 dias", autorId: capitaId, automatico: true, periodo: { inicio: addDays(hoje, -7), fim: addDays(hoje, -1) } },
     ]);
   }
   // Orientations: one for Equipe 02 – HJR (after its attention point), the
   // week's inner goal for Ana.
-  const hjr02Doc = await HjEquipe.findOne({ projetoId: projeto._id, nome: "Equipe 02 – HJR" }).lean();
+  const hjr02Doc = await HjEquipe.findOne({ projetoId: projetoTestemunho._id, nome: "Equipe 02 – HJR" }).lean();
   await HjOrientacao.insertMany([
     ...(hjr02Doc ? [{ modulo: "testemunho", equipeId: hjr02Doc._id, membroId: null, texto: "Assinar a ficha logo depois do Gateway, no mesmo dia. A capitã acompanha cada convidado até a primeira conferência.", data: addDays(hoje, -4), autorId: ids.get("marcos.educador") }] : []),
     { modulo: "rm", equipeId: null, membroId: ids.get("ana.membro"), texto: "Meta interna da semana: agradecer 50 vezes antes de sair e oferecer cada conversa a Deus.", data: addDays(hoje, -2), autorId: ids.get("david.educador") },
@@ -539,7 +558,7 @@ async function main() {
 
   await HjReuniao.insertMany([
     { membroId: ids.get("carlos.membro"), educadorId: ids.get("david.educador"), motivo: "Estou com dificuldade de bater a meta e queria conversar sobre como abordar as pessoas.", disponibilidade: "qualquer dia depois das 19h", estado: "solicitada" },
-    { membroId: ids.get("ana.membro"), educadorId: ids.get("david.educador"), motivo: "Quero orientação sobre a jornada da Marina (Sistema 1).", disponibilidade: "sábado de manhã", estado: "confirmada", dataHora: new Date(`${addDays(hoje, 2)}T19:00:00-03:00`), local: "Centro de São Paulo", resposta: "Combinado, te espero lá.", respondidaEm: new Date(), vistaPeloEducadorEm: new Date() },
+    { membroId: ids.get("ana.membro"), educadorId: ids.get("david.educador"), motivo: "Quero conversar sobre a meta interna desta semana.", disponibilidade: "sábado de manhã", estado: "confirmada", dataHora: new Date(`${addDays(hoje, 2)}T19:00:00-03:00`), local: "Centro de São Paulo", resposta: "Combinado, te espero lá.", respondidaEm: new Date(), vistaPeloEducadorEm: new Date() },
   ]);
 
   const contabilidade = await seedContabilidade();
@@ -548,8 +567,10 @@ async function main() {
   const membros = teams.reduce((sum, team) => sum + team.membros.length, 0);
   console.log(`Painel demo pronto: projeto "${projeto.nome}", ${teams.length} equipes, ${membros} membros, ${EDUCADORES.length} educadores, ${PASTORES.length} pastores, ${relatorios} relatórios, ${guests.length} convidados.`);
   console.log(`Senha das contas do painel: ${PASSWORD}`);
-  for (const person of [...EDUCADORES, NAMED_HJA_01[0], NAMED_HJA_01[1]]) {
-    console.log(`  ${person.email}@${DEMO_DOMAIN}  (${person.admin ? "administrador" : person.role === "tutor" ? "educador" : person.email.includes("capit") ? "capitã" : "membro"})`);
+  for (const person of [...EDUCADORES, NAMED_HJA_01[0], NAMED_HJA_01[1], NAMED_HJR_01[0], NAMED_HJR_01[1]]) {
+    const papel = person.admin ? "administrador" : person.role === "tutor" ? "educador" : person.email.includes("capit") ? "capitã(o)" : "membro";
+    const onde = NAMED_HJR_01.includes(person) ? ", Equipe 01 – HJR no testemunho" : NAMED_HJA_01.includes(person) ? ", Equipe 01 – HJA na RM" : "";
+    console.log(`  ${person.email}@${DEMO_DOMAIN}  (${papel}${onde})`);
   }
   console.log(`  pastor.teste@${DEMO_DOMAIN}  (pastor, senha teste123); os outros pastores usam ${PASSWORD}`);
   process.exit(0);

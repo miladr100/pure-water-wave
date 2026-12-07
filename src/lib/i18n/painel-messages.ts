@@ -186,6 +186,10 @@ export type PainelMessages = {
     filterStage: string;
     filterAlert: string;
     onlyAlerts: string;
+    responsibleHint: string;
+    remove: string;
+    removeConfirm: (nome: string) => string;
+    removed: string;
   };
   admin: {
     homeTitle: string;
@@ -287,7 +291,8 @@ export type PainelMessages = {
     start: string;
     end: string;
     active: string;
-    activeTakesOver: (nome: string) => string;
+    activeHint: string;
+    teamMoves: string;
     restDays: string;
     restDaysHint: string;
     dailyGoal: string;
@@ -336,6 +341,8 @@ export type PainelMessages = {
     educatorSectionBody: string;
     cheonBo: string;
     secondGen: string;
+    secondGenYes: string;
+    jacobChild: string;
     parents: string;
     liberated: string;
     faithPattern: string;
@@ -716,6 +723,10 @@ const pt: PainelMessages = {
     filterStage: "Etapa",
     filterAlert: "Atenção",
     onlyAlerts: "Só quem precisa de atenção",
+    responsibleHint: "Quem da equipe acompanha este convidado.",
+    remove: "Apagar convidado",
+    removeConfirm: (nome) => `Apagar ${nome} e todo o histórico? Não dá para desfazer.`,
+    removed: "Convidado apagado",
   },
   admin: {
     homeTitle: "Visão geral",
@@ -817,7 +828,8 @@ const pt: PainelMessages = {
     start: "Início",
     end: "Fim",
     active: "Ativo",
-    activeTakesOver: (nome) => `Só um projeto fica ativo por vez: ao salvar, “${nome}” deixa de estar ativo.`,
+    activeHint: "Vários projetos podem estar ativos ao mesmo tempo (uma RM e um testemunho, por exemplo). Cada equipe trabalha no seu projeto: escolha-o em Equipes.",
+    teamMoves: "Ao salvar, a equipe passa para este projeto. Os membros veem o módulo do projeto da sua equipe.",
     restDays: "Dias de descanso",
     restDaysHint: "Uma data por linha (aaaa-mm-dd)",
     dailyGoal: "Meta diária inicial",
@@ -865,7 +877,9 @@ const pt: PainelMessages = {
     educatorSection: "Informações do educador",
     educatorSectionBody: "Só educadores veem e preenchem esta parte. A pessoa não a vê no próprio perfil.",
     cheonBo: "Família Cheon Bo",
-    secondGen: "Segunda geração",
+    secondGen: "2ª geração ou filho Jacob",
+    secondGenYes: "2ª geração",
+    jacobChild: "Filho Jacob",
     parents: "Pais",
     liberated: "Espíritos centrais libertados",
     faithPattern: "Padrão de vida de fé",
@@ -1001,8 +1015,8 @@ const pt: PainelMessages = {
     hiddenNow: "Oculto para os membros",
     projectRunning: (nome, periodo) => `Projeto de testemunho ativo: ${nome} (${periodo}).`,
     modos: {
-      auto: { title: "Automático", body: "Aparece para os membros enquanto houver um projeto de testemunho ativo; some quando ele termina." },
-      visivel: { title: "Sempre visível", body: "Os membros veem o módulo mesmo sem projeto ativo." },
+      auto: { title: "Automático", body: "Aparece para os membros cuja equipe está num projeto de testemunho ativo; quem está numa equipe de RM continua só com a RM." },
+      visivel: { title: "Sempre visível", body: "Todos os membros veem o módulo, estejam ou não numa equipe de testemunho." },
       oculto: { title: "Oculto", body: "Os membros não veem o módulo; os convidados ficam guardados." },
     },
     educatorsAlways: "Educadores e administradores sempre veem o módulo, para preparar o próximo testemunho.",

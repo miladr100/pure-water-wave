@@ -5,7 +5,10 @@ import { isObjectId, jsonError, serverError } from "@/lib/academy/http";
 import { caixaDaEquipe, lancarEstadia, minhaEquipeTestemunho, podeLancar, podeVer } from "@/lib/hj/caixa";
 import { isIsoDay } from "@/lib/hj/dates";
 import { LANCAMENTO_CATEGORIAS, LANCAMENTO_TIPOS, type EstadiaBody, type LancamentoBody } from "@/lib/hj/types";
+import { sameId, type EquipeDoc, type ProjetoDoc } from "@/lib/hj/data";
+import { HjEquipe } from "@/models/hj-equipe";
 import { HjLancamento } from "@/models/hj-lancamento";
+import { HjProjeto } from "@/models/hj-projeto";
 
 import { intField, panelContext, textField } from "../_lib/context";
 
@@ -16,9 +19,12 @@ async function teamFor(request: Request) {
     return result;
   }
   const { context } = result;
-  const { projeto, equipes, equipe: minha } = await minhaEquipeTestemunho(context);
+  const { projeto: meuProjeto, equipe: minha } = await minhaEquipeTestemunho(context);
   const param = new URL(request.url).searchParams.get("equipe");
-  const equipe = param && isObjectId(param) ? (equipes.find((item) => item._id.toString() === param) ?? null) : minha;
+  // `?equipe=`: any team, in whichever project it works (several may run at once)
+  const equipe = param ? (isObjectId(param) ? ((await HjEquipe.findById(param).lean()) as EquipeDoc | null) : null) : minha;
+  const projeto =
+    equipe && !sameId(equipe.projetoId, meuProjeto?._id) ? ((await HjProjeto.findById(equipe.projetoId).lean()) as ProjetoDoc | null) : meuProjeto;
   if (!equipe) {
     return { ok: false as const, response: jsonError("Você não está em uma equipe do testemunho", 404, { code: "NO_TEAM" }) };
   }

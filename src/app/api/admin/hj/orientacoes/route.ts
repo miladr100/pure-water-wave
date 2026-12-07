@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Types } from "mongoose";
 
 import { isObjectId, jsonError, serverError } from "@/lib/academy/http";
-import { projetoAtivo, usersById, type EquipeDoc, type UserDoc } from "@/lib/hj/data";
+import { activeProjects, usersById, type EquipeDoc, type UserDoc } from "@/lib/hj/data";
 import { isIsoDay } from "@/lib/hj/dates";
 import { orientacaoRow, type OrientacaoDoc } from "@/lib/hj/orientacoes";
 import { ORIENTACAO_MODULOS, type OrientacaoBody, type OrientacaoRow } from "@/lib/hj/types";
@@ -79,11 +79,12 @@ export async function POST(request: Request) {
     } else {
       return jsonError("Informe a equipe ou o membro", 400, { code: "TARGET_REQUIRED" });
     }
-    // A member's meta interna is filed under the phase the course is in
-    // when it is given: the testimony drive while it is the active project,
-    // the RM otherwise (Victor, 23/11/2026: there is a meta interna in the
-    // testimony phase too). A team's orientation keeps the module it came with.
-    const modulo = membroId ? ((await projetoAtivo("testemunho")) ? "testemunho" : "rm") : body.modulo;
+    // A member's meta interna is filed under the phase the member is in
+    // when it is given: the testimony drive while their team works in an
+    // active testimony project, the RM otherwise (Victor, 23/11/2026: there
+    // is a meta interna in the testimony phase too; 07/12/2026: each team
+    // works in its own project). A team's orientation keeps its module.
+    const modulo = membroId ? ((await emTestemunhoAtivo(membroId)) ? "testemunho" : "rm") : body.modulo;
     const created = await HjOrientacao.create({
       modulo,
       equipeId,
@@ -100,4 +101,9 @@ export async function POST(request: Request) {
   } catch (error) {
     return serverError("Erro ao registrar orientação", error, "Não foi possível registrar a orientação");
   }
+}
+
+async function emTestemunhoAtivo(membroId: Types.ObjectId) {
+  const ids = (await activeProjects()).filter((projeto) => projeto.tipo === "testemunho").map((projeto) => projeto._id);
+  return ids.length > 0 && (await HjEquipe.exists({ projetoId: { $in: ids }, membroIds: membroId })) !== null;
 }

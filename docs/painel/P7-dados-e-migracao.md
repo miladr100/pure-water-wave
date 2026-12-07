@@ -41,7 +41,7 @@ confia em ids vindos do cliente:
 
 ```
 membro          → relatórios e convidados onde membroId/responsavelId = eu
-capitão         → + relatórios e convidados onde equipeId ∈ minhas equipes (projeto ativo, capitaoId = eu)
+capitão         → + relatórios e convidados onde equipeId ∈ minhas equipes (projetos ativos, capitaoId = eu — de RM ou de testemunho)
 educador/admin  → tudo
 ```
 

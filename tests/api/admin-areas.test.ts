@@ -62,14 +62,15 @@ describe("Áreas de missão e resultados por área", () => {
     const { area: campinas } = await readJson<{ area: { id: string } }>(await post({ tipo: "local", nome: "Campinas", paiId: brasil.id }));
     const { area: curitiba } = await readJson<{ area: { id: string } }>(await post({ tipo: "local", nome: "Curitiba", paiId: brasil.id }));
 
-    const rm = await createProjeto();
-    await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
+    // the teams work in the testimony project (each team in its own, Victor 07/12/2026)
+    await createProjeto();
+    const testemunho = await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
     const a = await createMember("A");
     const b = await createMember("B");
     const c = await createMember("C");
-    const equipeA = await createEquipe(rm._id, { nome: "Equipe 01 – HJA", programa: "HJA", membroIds: [a._id, b._id] });
-    const equipeB = await createEquipe(rm._id, { nome: "Equipe 01 – HJR", programa: "HJR", membroIds: [c._id] });
-    const semArea = await createEquipe(rm._id, { nome: "Equipe 02 – HJA", programa: "HJA", membroIds: [] });
+    const equipeA = await createEquipe(testemunho._id, { nome: "Equipe 01 – HJA", programa: "HJA", membroIds: [a._id, b._id] });
+    const equipeB = await createEquipe(testemunho._id, { nome: "Equipe 01 – HJR", programa: "HJR", membroIds: [c._id] });
+    const semArea = await createEquipe(testemunho._id, { nome: "Equipe 02 – HJA", programa: "HJA", membroIds: [] });
     void semArea;
 
     // a team's area must be a local
