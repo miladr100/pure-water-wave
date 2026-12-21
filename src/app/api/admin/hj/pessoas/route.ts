@@ -5,11 +5,13 @@ import { activeProjects, pessoaRow, projetosEmFoco, sameId, USER_FIELDS, type Eq
 import type { PessoaRow } from "@/lib/hj/types";
 import { AcademyUser } from "@/models/academy-user";
 import { HjEquipe } from "@/models/hj-equipe";
+import { pessoasVisiveis } from "@/lib/hj/alcance";
 
 import { educatorContext } from "../_lib/shared";
 
 // Everyone with an academy account and their roles in the panel: members,
 // educators (role tutor) and administrators (tutor + isAdmin), with the
+// (an educator gets only the people `pessoasVisiveis` allows)
 // team each one is in for the projects running now. `?papel=` keeps one group.
 export async function GET(request: Request) {
   try {
@@ -24,7 +26,11 @@ export async function GET(request: Request) {
     const programa = params.get("programa") ?? "";
     const turma = params.get("turma") ?? "";
 
-    const users = (await AcademyUser.find().select(USER_FIELDS).sort({ fullName: 1 }).lean()) as UserDoc[];
+    // an educator lists the members they follow, unless marked to see everyone
+    const visiveis = await pessoasVisiveis(context);
+    const users = ((await AcademyUser.find().select(USER_FIELDS).sort({ fullName: 1 }).lean()) as UserDoc[]).filter(
+      (user) => !visiveis || visiveis.has(user._id.toString()),
+    );
     // each person's team in the projects running now (RM or testimony; a
     // team works in its own project since 07/12/2026), active projects first
     const ativos = new Set((await activeProjects()).map((item) => item._id.toString()));

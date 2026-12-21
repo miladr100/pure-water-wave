@@ -5,6 +5,8 @@ import { OrganizacaoScreen } from "@/components/painel/admin/organizacao-screen"
 import { isAdministrator } from "@/lib/academy/administrator";
 import { getSession } from "@/lib/academy/auth";
 
+export const metadata = { title: "Organização" };
+
 export default async function AdminOrganizacaoPage() {
   const session = await getSession();
   if (!session) {

@@ -27,9 +27,11 @@ const THEME_ICONS: Record<AppTheme, LucideIcon> = { light: Sun, dark: Moon, syst
 
 export function ProfilePreferences({
   profile,
+  academia = true,
   onSaved,
 }: {
   profile: MeProfile;
+  academia?: boolean;
   onSaved: (profile: MeProfile) => void;
 }) {
   const { t } = useLocale();
@@ -138,6 +140,7 @@ export function ProfilePreferences({
           </div>
         </div>
 
+        {academia ? (
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <Label htmlFor="profile-other-language">{t.profile.otherLanguage}</Label>
@@ -151,6 +154,7 @@ export function ProfilePreferences({
             className="mt-1"
           />
         </div>
+        ) : null}
       </div>
     </SectionCard>
   );

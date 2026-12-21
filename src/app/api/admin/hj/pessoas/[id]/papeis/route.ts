@@ -10,7 +10,8 @@ import { adminContext } from "../../../_lib/shared";
 
 // Only an administrator grants or removes the educator and administrator
 // roles. Taking the educator role away also unhooks the teams the person
-// followed; an administrator cannot demote themself.
+// followed; an administrator cannot demote themself. `verTodos` lets an
+// educator open every member's record instead of only their own members'.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const result = await adminContext();
@@ -22,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!isObjectId(id)) {
       return jsonError("Não encontrado", 404);
     }
-    const user = (await AcademyUser.findById(id).select("fullName role isAdmin").lean()) as UserDoc | null;
+    const user = (await AcademyUser.findById(id).select("fullName role isAdmin verTodosMembros").lean()) as UserDoc | null;
     if (!user) {
       return jsonError("Não encontrado", 404);
     }
@@ -38,7 +39,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return jsonError("Um administrador é sempre educador também", 400, { code: "ADMIN_NEEDS_EDUCATOR" });
     }
 
-    await AcademyUser.updateOne({ _id: user._id }, { $set: { role: educador ? "tutor" : "student", isAdmin: administrador } });
+    // seeing every member is an educator's permission: it goes with the role
+    const verTodos = educador && (body.verTodos === undefined ? user.verTodosMembros === true : Boolean(body.verTodos));
+
+    await AcademyUser.updateOne(
+      { _id: user._id },
+      { $set: { role: educador ? "tutor" : "student", isAdmin: administrador, verTodosMembros: verTodos } },
+    );
     let equipesLiberadas = 0;
     if (!educador) {
       const updated = await HjEquipe.updateMany({ educadorId: user._id }, { $set: { educadorId: null } });
@@ -48,6 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({
       id,
       papeis: { membro: true, educador, administrador },
+      verTodos: administrador || verTodos,
       equipesLiberadas,
     });
   } catch (error) {

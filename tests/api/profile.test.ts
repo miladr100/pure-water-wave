@@ -130,7 +130,7 @@ describe("PATCH /api/academia/me", () => {
       country: "invalid",
       theme: "invalid",
       language: "invalid",
-      assignedTutorId: "tutor_not_found",
+      assignedTutorId: "admin_only",
     });
     expect((await AcademyUser.findById(user._id).lean())?.fullName).toBe("Antes");
   });
@@ -144,21 +144,21 @@ describe("PATCH /api/academia/me", () => {
     expect(body.profile.birthday).toBeNull();
   });
 
-  it("assigns and detaches a tutor, ignoring an attempt to pick oneself", async () => {
+  it("a person reads who follows them and cannot set or clear it", async () => {
     const tutor = await createUser({ fullName: "Tutora", role: "tutor", country: "Chile" });
+    const other = await createUser({ fullName: "Outra", role: "tutor" });
     const user = await createUser();
+    await AcademyUser.updateOne({ _id: user._id }, { $set: { assignedTutorId: tutor._id } });
     await signInAs(user);
 
-    const assigned = await readJson<{ profile: MeProfile }>(await patch({ assignedTutorId: tutor._id.toString() }));
-    expect(assigned.profile.tutor).toEqual({ id: tutor._id.toString(), fullName: "Tutora", country: "Chile", photoUrl: null });
-
-    const self = await patch({ assignedTutorId: user._id.toString() });
-    expect(self.status).toBe(200);
-    expect((await readJson<{ profile: MeProfile }>(self)).profile.tutor?.id).toBe(tutor._id.toString());
-
-    const detached = await readJson<{ profile: MeProfile }>(await patch({ assignedTutorId: null }));
-    expect(detached.profile.tutor).toBeNull();
-    expect((await AcademyUser.findById(user._id).lean())?.assignedTutorId).toBeNull();
+    for (const assignedTutorId of [other._id.toString(), null]) {
+      const response = await patch({ assignedTutorId });
+      expect(response.status).toBe(400);
+      expect((await readJson<ValidationBody>(response)).fields).toEqual({ assignedTutorId: "admin_only" });
+    }
+    expect((await AcademyUser.findById(user._id).lean())?.assignedTutorId?.toString()).toBe(tutor._id.toString());
+    const saved = await readJson<{ profile: MeProfile }>(await patch({ fullName: "Novo Nome" }));
+    expect(saved.profile.tutor).toEqual({ id: tutor._id.toString(), fullName: "Tutora", country: "Chile", photoUrl: null });
   });
 
   it("reissues the session cookie when the name or language changes, not otherwise", async () => {

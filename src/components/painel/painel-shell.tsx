@@ -99,7 +99,7 @@ export function PainelShell({
   const primary = items.slice(0, 5);
   const overflow = items.slice(5);
   // "admin" is the educator's Painel: same area and title, more items.
-  const areaLabel = modulo === "contabilidade" ? t.areas.contabilidade : modulo === "academia" ? t.areas.academia : modulo === "biblioteca" ? t.areas.biblioteca : t.areas.painel;
+  const areaLabel = modulo === "contabilidade" ? t.areas.contabilidade : modulo === "avaliacoes" ? t.areas.avaliacoes : modulo === "academia" ? t.areas.academia : modulo === "biblioteca" ? t.areas.biblioteca : t.areas.painel;
   const home = area === "admin" ? "/admin" : area === "academia" ? "/academia" : area === "biblioteca" ? "/biblioteca" : "/painel";
 
   const headerTitle =

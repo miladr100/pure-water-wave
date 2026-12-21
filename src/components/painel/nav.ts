@@ -3,6 +3,7 @@ import {
   Building2,
   CalendarClock,
   ChartPie,
+  ClipboardCheck,
   ClipboardList,
   FileText,
   GraduationCap,
@@ -33,7 +34,10 @@ export type ShellArea = "painel" | "academia" | "admin" | "biblioteca";
 // days (Milad, 13/11/2026) and went back into the Painel as sidebar items
 // (Victor, 15/11/2026): they are what the Painel is about. A module is
 // read off the path, so URLs stay.
-export type Modulo = "painel" | "contabilidade" | "academia" | "biblioteca";
+// Avaliações is a module of its own (Victor, 21/12/2026): the exams of
+// the conferences, written by administrators and assigned by educators.
+// The academy shows only while the administrator keeps it on.
+export type Modulo = "painel" | "contabilidade" | "avaliacoes" | "academia" | "biblioteca";
 
 export const ACADEMY_ADMIN_PATHS = ["/admin/academia", "/admin/alunos", "/admin/cursos", "/admin/perguntas", "/admin/correcoes", "/admin/tutores"];
 
@@ -43,6 +47,7 @@ export function moduloOf(pathname: string): Modulo {
   if (pathname.startsWith("/academia") || under(pathname, ACADEMY_ADMIN_PATHS)) return "academia";
   if (pathname.startsWith("/biblioteca")) return "biblioteca";
   if (under(pathname, ["/painel/contabilidade", "/admin/contabilidade"])) return "contabilidade";
+  if (under(pathname, ["/painel/avaliacoes", "/admin/avaliacoes"])) return "avaliacoes";
   return "painel";
 }
 
@@ -55,6 +60,8 @@ export type NavItem = {
   // every path that keeps this item active
   match: string[];
   exact?: boolean;
+  // paths under `match` that belong to another item
+  except?: string[];
   // when set, the item is active only with this `?aba=` (tabs of one page)
   aba?: string;
 };
@@ -102,6 +109,18 @@ export function navFor(area: ShellArea, papeis: Papeis | null, t: PainelMessages
       { href: "/academia/cursos", label: ta.header.catalog, icon: BookOpen, match: ["/academia/cursos"] },
       { href: "/academia/perguntas", label: ta.header.myQuestions, icon: MessageCircleQuestion, match: ["/academia/perguntas"] },
     ];
+  }
+
+  // Avaliações: a member has one list; educators also read the written
+  // answers.
+  if (modulo === "avaliacoes") {
+    if (area === "admin") {
+      return [
+        { href: "/admin/avaliacoes", label: t.areas.avaliacoes, icon: ClipboardCheck, match: ["/admin/avaliacoes"], except: ["/admin/avaliacoes/correcoes"] },
+        { href: "/admin/avaliacoes/correcoes", label: t.avaliacoes.corrections, icon: ClipboardList, match: ["/admin/avaliacoes/correcoes"] },
+      ];
+    }
+    return [{ href: "/painel/avaliacoes", label: t.avaliacoes.myTitle, curto: t.areas.avaliacoes, icon: ClipboardCheck, match: ["/painel/avaliacoes"] }];
   }
 
   // The accounting module is the same four screens on both sides.
@@ -157,7 +176,7 @@ export function navFor(area: ShellArea, papeis: Papeis | null, t: PainelMessages
 
 export function isActive(item: NavItem, pathname: string, aba: string | null = null) {
   const onPath = item.match.some((path) => (item.exact || item.aba !== undefined ? pathname === path : pathname === path || pathname.startsWith(`${path}/`)));
-  if (!onPath) {
+  if (!onPath || (item.except && under(pathname, item.except))) {
     return false;
   }
   if (item.aba !== undefined) {

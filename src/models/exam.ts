@@ -17,7 +17,7 @@ const optionSchema = new Schema({
 
 // Question ids are the answer key: the student's answers are stored against
 // them, and the attempt snapshot freezes the question text they belonged to.
-const questionSchema = new Schema({
+export const questionSchema = new Schema({
   qtype: { type: String, enum: QUESTION_TYPES, required: true },
   text: { type: localizedSchema, required: true },
   // truefalse only

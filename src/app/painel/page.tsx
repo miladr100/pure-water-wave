@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { InicioScreen } from "@/components/painel/inicio-screen";
 import { getSession } from "@/lib/academy/auth";
 
+export const metadata = { title: "Início" };
+
 export default async function PainelInicioPage() {
   const session = await getSession();
   if (!session) {

@@ -8,6 +8,8 @@ import { LIBRARY_PDFS } from "@/lib/library-pdfs";
 import { getSupportDownloadsByLanguage, getSupportVideosByLanguage } from "@/lib/support-materials";
 import type { UserLanguage } from "@/lib/user-languages";
 
+export const metadata = { title: "Biblioteca" };
+
 // Administração › Biblioteca. The content that ships with the code is
 // listed read-only beside the items the administrator adds by link.
 export default async function AdminBibliotecaPage() {

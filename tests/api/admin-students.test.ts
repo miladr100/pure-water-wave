@@ -13,6 +13,7 @@ import { Question } from "@/models/question";
 
 import { completeLesson, createSampleCourse, createUser, enroll, jsonRequest, params, readJson, signInAs } from "../helpers/api";
 import { clearDb, startDb, stopDb } from "../helpers/db";
+import { signInAsPanel } from "../helpers/hj";
 import { resetNextHeaders } from "../helpers/next-headers";
 
 type ErrorBody = { error: string; code?: string };
@@ -212,19 +213,23 @@ describe("GET and PATCH /api/admin/alunos/[id]", () => {
   });
 
   it("trims and keeps tutor notes", async () => {
-    await tutorSession();
+    const tutor = await tutorSession();
     const user = await createUser();
     const id = user._id.toString();
 
     const saved = await readJson<{ student: AdminStudentDetail }>(await patch(id, { tutorNotes: "  Ligar na terça  " }));
     expect(saved.student.tutorNotes).toBe("Ligar na terça");
 
+    // who follows a person is an administrator's to set
+    expect((await patch(id, { assignedTutorId: null })).status).toBe(403);
+    await signInAsPanel(Object.assign(tutor, { isAdmin: true }));
     const untouched = await readJson<{ student: AdminStudentDetail }>(await patch(id, { assignedTutorId: null }));
     expect(untouched.student.tutorNotes).toBe("Ligar na terça");
   });
 
   it("assigns only a real tutor", async () => {
     const tutor = await tutorSession();
+    await signInAsPanel(Object.assign(tutor, { isAdmin: true }));
     const user = await createUser();
     const other = await createUser();
     const id = user._id.toString();

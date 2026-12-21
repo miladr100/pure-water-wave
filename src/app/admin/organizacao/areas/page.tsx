@@ -5,6 +5,8 @@ import { AreasScreen } from "@/components/painel/admin/areas-screen";
 import { isAdministrator } from "@/lib/academy/administrator";
 import { getSession } from "@/lib/academy/auth";
 
+export const metadata = { title: "Áreas" };
+
 export default async function AdminAreasPage() {
   const session = await getSession();
   if (!session) {

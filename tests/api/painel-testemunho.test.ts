@@ -202,13 +202,13 @@ describe("the testimony team and its captain", () => {
   it("each member sees the module of their team's project; the testimony captain is a captain", async () => {
     const { rm, capitao, sara } = await twoTeams();
     await signInAsPanel(rm.membro);
-    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false, academia: false });
     await signInAsPanel(sara);
-    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: false, testemunho: true });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: false, testemunho: true, academia: false });
     await signInAsPanel(capitao);
     const eu = await readJson<PainelEu>(await getEu());
     expect(eu.papeis.capitao).toBe(true);
-    expect(eu.modulos).toEqual({ rm: false, testemunho: true });
+    expect(eu.modulos).toEqual({ rm: false, testemunho: true, academia: false });
   });
 
   it("the captain sees every guest of the team, hands one to another member and deletes one", async () => {
@@ -275,7 +275,7 @@ it("a member of a testimony team only reads that project and team in the header"
 
     await signInAsPanel(rm.capita);
     const eu = await readJson<PainelEu>(await getEu());
-    expect(eu.modulos).toEqual({ rm: true, testemunho: true });
+    expect(eu.modulos).toEqual({ rm: true, testemunho: true, academia: false });
     expect(eu.papeis.capitao).toBe(true);
     // the testimony teammates are not hers to manage
     expect((await detail(daSara._id.toString())).status).toBe(404);

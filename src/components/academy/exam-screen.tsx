@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -17,17 +18,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/academy/api-client";
 import type {
   AttemptResult,
+  SittingInfo,
   ExamResponse,
   NextAfterPass,
   StudentExam,
   StudentQuestion,
 } from "@/lib/academy/types";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { cn } from "@/lib/utils";
 
 type Phase = "intro" | "active" | "result";
 type Answer = number[] | string;
 type Answers = Record<string, Answer>;
-type SubmitResponse = { result: AttemptResult; next: NextAfterPass; stored?: boolean };
+type SubmitResponse = { result: AttemptResult; next: NextAfterPass; stored?: boolean; canRetake?: boolean; sitting?: SittingInfo };
 
 const TEXT_MAX = 600;
 
@@ -35,15 +38,83 @@ function isAnswered(answer: Answer | undefined) {
   return Array.isArray(answer) ? answer.length > 0 : typeof answer === "string" && answer.trim() !== "";
 }
 
+// The words around an exam that depend on where it lives: the academy's
+// review activities and the panel's evaluations share the screen.
+export type ExamCopy = {
+  introTitle?: string;
+  introBody?: string | ((data: ExamResponse) => string);
+  retry?: string;
+  // the result's headline when the pass mark was not reached
+  failed?: string;
+  notPassed?: (threshold: number) => string;
+  previewNote?: string;
+  // the result's headline when nothing in the exam is scored (written answers only)
+  ungraded?: string;
+  // told when the questions changed while they were being answered
+  changed?: string;
+  // asked before leaving with answers on screen; also warns on closing the tab
+  leaveConfirm?: string;
+  // leave for the way back when the exam is gone or closed at the moment of sending
+  leaveWhenGone?: boolean;
+  // in place of the pass mark, before the start, where nothing is scored
+  writtenOnly?: string;
+  // says which of the person's sittings the result is, where several can exist
+  sittingLine?: (sitting: SittingInfo) => string | null;
+  // where the send bar rests, for a shell with a bar of its own at the bottom
+  barClass?: string;
+};
+
+type Heading = { eyebrow: string; title: string; back: string };
+
 export function ExamScreen({ slug, examId, isTutor }: { slug: string; examId: string; isTutor: boolean }) {
   const { t } = useLocale();
-  const { data, error, loading, reload } = useApi<ExamResponse>(`/api/academia/atividades/${examId}`);
+
+  return (
+    <ExamRunner
+      apiPath={`/api/academia/atividades/${examId}`}
+      backHref={`/academia/cursos/${slug}`}
+      backLabel={t.player.backToCourse}
+      isTutor={isTutor}
+      heading={(exam) => ({
+        back: exam.courseTitle,
+        title: exam.scope === "final" ? t.course.finalActivity : t.course.moduleActivity,
+        eyebrow:
+          exam.scope === "final"
+            ? t.course.finalSubtitle
+            : `${t.course.module(exam.moduleNumber ?? 0)}${exam.moduleTitle ? ` · ${exam.moduleTitle}` : ""}`,
+      })}
+    />
+  );
+}
+
+export function ExamRunner({
+  apiPath,
+  backHref,
+  backLabel,
+  isTutor,
+  heading,
+  copy = {},
+}: {
+  // GET brings the exam and the result on record; POST sends the answers.
+  apiPath: string;
+  backHref: string;
+  backLabel: string;
+  isTutor: boolean;
+  heading: (exam: StudentExam) => Heading;
+  copy?: ExamCopy;
+}) {
+  const { t } = useLocale();
+  const { data, error, loading, reload } = useApi<ExamResponse>(apiPath);
   const [phase, setPhase] = useState<Phase | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [submitted, setSubmitted] = useState<SubmitResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
-  const courseHref = `/academia/cursos/${slug}`;
+  const courseHref = backHref;
+  const router = useRouter();
+  const unsaved = phase === "active" && Object.values(answers).some(isAnswered);
+
+  useLeaveGuard(unsaved, copy.leaveConfirm);
 
   useEffect(() => {
     if (error && error.code !== "exam_locked") {
@@ -52,11 +123,12 @@ export function ExamScreen({ slug, examId, isTutor }: { slug: string; examId: st
   }, [error, t]);
 
   if (error?.code === "exam_locked") {
-    return <LockedCard body={t.exam.locked} courseHref={courseHref} />;
+    return <LockedCard body={t.exam.locked} courseHref={courseHref} backLabel={backLabel} />;
   }
 
   if (error) {
-    return <ErrorState message={describeError(error, t)} onRetry={reload} backHref={courseHref} backLabel={t.player.backToCourse} />;
+    // nothing to try again when the exam is not there
+    return <ErrorState message={describeError(error, t)} onRetry={error.status === 404 ? undefined : reload} backHref={courseHref} backLabel={backLabel} />;
   }
 
   if (loading || !data) {
@@ -73,13 +145,13 @@ export function ExamScreen({ slug, examId, isTutor }: { slug: string; examId: st
   // A fresh submission wins over the stored best attempt the GET brought.
   const result = submitted?.result ?? data.result;
   const next = submitted?.next ?? data.next;
+  const sitting = submitted ? submitted.sitting : data.sitting;
   const stored = submitted ? submitted.stored !== false : true;
   const currentPhase: Phase = phase ?? (result ? "result" : "intro");
-  const title = exam.scope === "final" ? t.course.finalActivity : t.course.moduleActivity;
-  const subtitle =
-    exam.scope === "final"
-      ? t.course.finalSubtitle
-      : `${t.course.module(exam.moduleNumber ?? 0)}${exam.moduleTitle ? ` · ${exam.moduleTitle}` : ""}`;
+  const { title, eyebrow: subtitle, back } = heading(exam);
+  // One sitting only, where the exam says so: the result stays, the way
+  // back into the questions closes.
+  const canRetake = (submitted?.canRetake ?? data.canRetake) !== false;
 
   async function submit() {
     if (submitting) {
@@ -95,7 +167,7 @@ export function ExamScreen({ slug, examId, isTutor }: { slug: string; examId: st
 
     setSubmitting(true);
     try {
-      const response = await api<SubmitResponse>(`/api/academia/atividades/${examId}`, {
+      const response = await api<SubmitResponse>(apiPath, {
         method: "POST",
         body: { answers: payload },
       });
@@ -110,12 +182,24 @@ export function ExamScreen({ slug, examId, isTutor }: { slug: string; examId: st
           ? apiError.data.missing.filter((id): id is string => typeof id === "string")
           : [];
         setMissing(ids);
+        // a question the screen does not have: the exam was edited meanwhile.
+        // Bring the questions again; what was answered stays.
+        if (copy.changed && ids.some((id) => !exam.questions.some((question) => question.id === id))) {
+          toast.error(copy.changed);
+          reload();
+          return;
+        }
         toast.error(t.exam.unansweredError);
         if (ids[0]) {
           document.getElementById(`question-${ids[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
         }
       } else {
         toast.error(describeError(apiError, t));
+        if (copy.leaveWhenGone && (apiError.status === 404 || apiError.status === 409)) {
+          setPhase("intro");
+          setAnswers({});
+          router.push(courseHref);
+        }
       }
     } finally {
       setSubmitting(false);
@@ -130,26 +214,36 @@ export function ExamScreen({ slug, examId, isTutor }: { slug: string; examId: st
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6 [overflow-wrap:anywhere]">
       <div>
-        <Link href={courseHref} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground">
+        <Link
+          href={courseHref}
+          className="inline-flex min-h-10 items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
+        >
           <ArrowLeft className="h-4 w-4" />
-          {exam.courseTitle}
+          {back}
         </Link>
-        <p className="mt-3 text-sm font-medium text-primary">{subtitle}</p>
-        <h1 className="mt-1 font-display text-2xl font-semibold leading-tight text-primary-deep sm:text-3xl">
+        {subtitle ? <p className="mt-3 text-sm font-medium text-primary">{subtitle}</p> : null}
+        <h1 className={cn("font-display text-2xl font-semibold leading-tight text-primary-deep sm:text-3xl", subtitle ? "mt-1" : "mt-3")}>
           {title}
         </h1>
       </div>
 
       {currentPhase === "intro" ? (
-        <Intro exam={exam} onStart={() => setPhase("active")} />
+        <Intro
+          exam={exam}
+          copy={copy}
+          body={typeof copy.introBody === "function" ? copy.introBody(data) : copy.introBody}
+          description={data.description}
+          onStart={() => setPhase("active")}
+        />
       ) : currentPhase === "active" ? (
         <Active
           exam={exam}
           answers={answers}
           missing={missing}
           submitting={submitting}
+          barClass={copy.barClass}
           onChange={(id, answer) => {
             setAnswers((current) => ({ ...current, [id]: answer }));
             setMissing((current) => current.filter((entry) => entry !== id));
@@ -159,18 +253,21 @@ export function ExamScreen({ slug, examId, isTutor }: { slug: string; examId: st
       ) : result ? (
         <Result
           result={result}
+          sitting={sitting}
           next={next}
           stored={stored}
           isTutor={isTutor}
           courseHref={courseHref}
-          onRetake={retake}
+          backLabel={backLabel}
+          copy={copy}
+          onRetake={canRetake ? retake : null}
         />
       ) : null}
     </div>
   );
 }
 
-function LockedCard({ body, courseHref }: { body: string; courseHref: string }) {
+function LockedCard({ body, courseHref, backLabel }: { body: string; courseHref: string; backLabel: string }) {
   const { t } = useLocale();
 
   return (
@@ -183,23 +280,39 @@ function LockedCard({ body, courseHref }: { body: string; courseHref: string }) 
       <Button asChild className="mt-6 rounded-full">
         <Link href={courseHref}>
           <ArrowLeft className="h-4 w-4" />
-          {t.player.backToCourse}
+          {backLabel}
         </Link>
       </Button>
     </div>
   );
 }
 
-function Intro({ exam, onStart }: { exam: StudentExam; onStart: () => void }) {
+function Intro({
+  exam,
+  copy,
+  body,
+  description,
+  onStart,
+}: {
+  exam: StudentExam;
+  copy: ExamCopy;
+  description?: string;
+  body: string | undefined;
+  onStart: () => void;
+}) {
   const { t } = useLocale();
 
   return (
     <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-card sm:p-8">
-      <h2 className="font-display text-xl font-semibold text-primary-deep">{t.exam.introTitle}</h2>
+      <h2 className="font-display text-xl font-semibold text-primary-deep">{copy.introTitle ?? t.exam.introTitle}</h2>
       <p className="mt-2 text-sm font-medium text-primary">
-        {t.common.questions(exam.questionCount)} · {t.exam.notPassed(exam.passThreshold)}
+        {t.common.questions(exam.questionCount)} ·{" "}
+        {copy.writtenOnly && exam.questions.every((question) => question.qtype === "text" || question.qtype === "reflection")
+          ? copy.writtenOnly
+          : (copy.notPassed ?? t.exam.notPassed)(exam.passThreshold)}
       </p>
-      <p className="mt-4 text-muted-foreground">{t.exam.introBody}</p>
+      {description ? <p className="mt-4 whitespace-pre-line text-foreground">{description}</p> : null}
+      <p className="mt-4 text-muted-foreground">{body ?? t.exam.introBody}</p>
       <p className="mt-2 text-sm text-muted-foreground">{t.exam.introReviewNote}</p>
 
       {!exam.unlocked ? (
@@ -230,9 +343,11 @@ function Active({
   answers,
   missing,
   submitting,
+  barClass,
   onChange,
   onSubmit,
 }: {
+  barClass?: string;
   exam: StudentExam;
   answers: Answers;
   missing: string[];
@@ -260,12 +375,12 @@ function Active({
         />
       ))}
 
-      <div className="sticky bottom-0 z-10 -mx-4 border-t border-border/60 bg-card/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:rounded-t-2xl sm:px-6">
+      <div className={cn("sticky z-10 -mx-4 border-t border-border/60 bg-card/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:rounded-t-2xl sm:px-6", barClass ?? "bottom-0")}>
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm text-muted-foreground tabular-nums">
             {t.exam.answeredOf(answered, exam.requiredCount)}
           </span>
-          <Button type="button" className="rounded-full" onClick={onSubmit} disabled={!ready || submitting}>
+          <Button type="button" className="h-11 rounded-full px-5" onClick={onSubmit} disabled={!ready || submitting}>
             {submitting ? t.exam.submitting : t.exam.submit}
             <ArrowRight className="h-4 w-4" />
           </Button>
@@ -377,25 +492,35 @@ function QuestionCard({
   );
 }
 
-type Mark = "ok" | "bad" | "missed" | null;
+type Mark = "ok" | "bad" | "missed" | "chosen" | null;
 
 function Result({
   result,
+  sitting,
   next,
   stored,
   isTutor,
   courseHref,
+  backLabel,
+  copy,
   onRetake,
 }: {
   result: AttemptResult;
+  sitting?: SittingInfo;
   next: NextAfterPass;
   stored: boolean;
   isTutor: boolean;
   courseHref: string;
-  onRetake: () => void;
+  backLabel: string;
+  copy: ExamCopy;
+  // null when the exam cannot be done again
+  onRetake: (() => void) | null;
 }) {
   const { t, language } = useLocale();
   const courseSlugHref = courseHref;
+  // nothing scored: there is no pass or fail to announce
+  const ungraded = result.mcTotal === 0 ? copy.ungraded : undefined;
+  const sittingLine = sitting && copy.sittingLine ? copy.sittingLine(sitting) : null;
 
   let nextButton: ReactNode = null;
   if (result.passed) {
@@ -432,7 +557,7 @@ function Result({
   return (
     <div className="space-y-4">
       {!stored || isTutor ? (
-        <p className="rounded-2xl bg-accent/70 px-4 py-2 text-sm text-accent-foreground">{t.admin.tutorView}</p>
+        <p className="rounded-2xl bg-accent/70 px-4 py-2 text-sm text-accent-foreground">{copy.previewNote ?? t.admin.tutorView}</p>
       ) : null}
 
       <section
@@ -447,15 +572,19 @@ function Result({
           {t.exam.resultTitle}
         </p>
         <h2 className="mt-1 font-display text-3xl font-semibold">
-          {result.passed ? t.exam.passed : t.exam.notPassed(result.passThreshold)}
+          {ungraded ?? (result.passed ? t.exam.passed : (copy.failed ?? (copy.notPassed ?? t.exam.notPassed)(result.passThreshold)))}
         </h2>
         <p className={cn("mt-2", result.passed ? "text-primary-foreground/85" : "text-muted-foreground")}>
-          {t.exam.score(result.mcCorrect, result.mcTotal, result.scorePct)}
-          {result.pendingReviewCount > 0 ? ` · ${t.exam.pending}` : ""}
+          {[ungraded ? null : t.exam.score(result.mcCorrect, result.mcTotal, result.scorePct), result.pendingReviewCount > 0 ? t.exam.pending : null]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         <p className={cn("mt-1 text-xs", result.passed ? "text-primary-foreground/70" : "text-muted-foreground")}>
           {fmtDate(result.submittedAt, language)}
         </p>
+        {sittingLine ? (
+          <p className={cn("mt-3 text-sm font-medium", result.passed ? "text-primary-foreground" : "text-foreground")}>{sittingLine}</p>
+        ) : null}
       </section>
 
       {result.questions.map((question, index) => (
@@ -464,14 +593,16 @@ function Result({
 
       <div className="flex flex-wrap gap-3 pt-2">
         {nextButton}
-        <Button type="button" variant={nextButton ? "outline" : "default"} className="rounded-full" onClick={onRetake}>
-          <RotateCcw className="h-4 w-4" />
-          {t.exam.retry}
-        </Button>
-        <Button asChild variant="outline" className="rounded-full">
+        {onRetake ? (
+          <Button type="button" variant={nextButton ? "outline" : "default"} className="rounded-full" onClick={onRetake}>
+            <RotateCcw className="h-4 w-4" />
+            {copy.retry ?? t.exam.retry}
+          </Button>
+        ) : null}
+        <Button asChild variant={onRetake || nextButton ? "outline" : "default"} className="rounded-full">
           <Link href={courseHref}>
             <ArrowLeft className="h-4 w-4" />
-            {t.player.backToCourse}
+            {backLabel}
           </Link>
         </Button>
       </div>
@@ -497,6 +628,7 @@ function ResultQuestion({
   const isText = question.qtype === "text" || question.qtype === "reflection";
   const selected = Array.isArray(answer) ? answer : [];
   const correct = result.correct[question.id] ?? [];
+  const keyKnown = question.id in result.correct;
   const options = question.qtype === "truefalse" ? [t.exam.trueLabel, t.exam.falseLabel] : question.options;
   const explanation = question.qtype === "truefalse" ? (result.explanations[question.id] ?? "") : "";
 
@@ -543,7 +675,9 @@ function ResultQuestion({
           {options.map((option, optionIndex) => {
             const isSelected = selected.includes(optionIndex);
             const isCorrect = correct.includes(optionIndex);
-            const mark: Mark = isSelected && isCorrect ? "ok" : isSelected ? "bad" : isCorrect ? "missed" : null;
+            // Without the key (a member's own missed question) a chosen option
+            // is only shown as chosen: it may well be one of the right ones.
+            const mark: Mark = !keyKnown ? (isSelected ? "chosen" : null) : isSelected && isCorrect ? "ok" : isSelected ? "bad" : isCorrect ? "missed" : null;
 
             return (
               <li
@@ -553,6 +687,7 @@ function ResultQuestion({
                   mark === "ok" && "border-mint bg-mint/40 text-mint-foreground",
                   mark === "bad" && "border-destructive/40 bg-destructive/10 text-foreground",
                   mark === "missed" && "border-primary/50 bg-primary/5 text-foreground",
+                  mark === "chosen" && "border-foreground/30 bg-secondary/60 text-foreground",
                   mark === null && "border-border/60 bg-background text-muted-foreground",
                 )}
               >
@@ -598,5 +733,17 @@ function ResultQuestion({
         </div>
       ) : null}
     </section>
+  );
+}
+
+// An attempt read question by question, with nothing to press: what an
+// educator opens to see how a member answered.
+export function AttemptReview({ result }: { result: AttemptResult }) {
+  return (
+    <div className="space-y-4">
+      {result.questions.map((question, index) => (
+        <ResultQuestion key={question.id} question={question} index={index} total={result.questions.length} result={result} />
+      ))}
+    </div>
   );
 }

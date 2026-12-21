@@ -11,7 +11,13 @@ import { PainelHeading } from "@/components/painel/painel-shell";
 import { refreshEu, usePainelMessages } from "@/components/painel/use-painel";
 import { api } from "@/lib/academy/api-client";
 import { fmtDia } from "@/lib/hj/dates";
-import { MODULO_TESTEMUNHO_MODOS, type ConfiguracoesAdmin, type ModuloTestemunhoModo } from "@/lib/hj/types";
+import {
+  MODULO_ACADEMIA_MODOS,
+  MODULO_TESTEMUNHO_MODOS,
+  type ConfiguracoesAdmin,
+  type ConfiguracoesBody,
+  type ModuloTestemunhoModo,
+} from "@/lib/hj/types";
 import { cn } from "@/lib/utils";
 
 // Configurações: the testimony module's switch (shown to members while a
@@ -31,10 +37,12 @@ export function ConfiguracoesScreen() {
   }
   const config = data.data;
 
-  async function setModo(modo: ModuloTestemunhoModo) {
+  const setModo = (modo: ModuloTestemunhoModo) => save({ testemunho: modo });
+
+  async function save(modulos: NonNullable<ConfiguracoesBody["modulos"]>) {
     setBusy(true);
     try {
-      await api("/api/admin/hj/configuracoes", { method: "PUT", body: { modulos: { testemunho: modo } } });
+      await api("/api/admin/hj/configuracoes", { method: "PUT", body: { modulos } });
       toast.success(t.config.saved);
       data.reload();
       void refreshEu();
@@ -79,6 +87,35 @@ export function ConfiguracoesScreen() {
           })}
         </div>
         <p className="mt-4 text-xs text-muted-foreground">{t.config.educatorsAlways}</p>
+      </Card>
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Eyebrow>{t.config.academiaModule}</Eyebrow>
+          <Chip tone={config.modulos.academia === "visivel" ? "mint" : "muted"}>{t.config.academiaModos[config.modulos.academia].title}</Chip>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">{t.config.academiaBody}</p>
+        <div role="radiogroup" aria-label={t.config.academiaModule} className="mt-4 grid gap-2 sm:grid-cols-2">
+          {MODULO_ACADEMIA_MODOS.map((modo) => {
+            const active = config.modulos.academia === modo;
+            return (
+              <button
+                key={modo}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={busy}
+                onClick={() => void save({ academia: modo })}
+                className={cn(
+                  "rounded-2xl border p-4 text-left transition",
+                  active ? "border-primary bg-secondary/60 shadow-sm" : "border-border/60 bg-card hover:border-primary/40",
+                )}
+              >
+                <p className="font-semibold text-primary-deep">{t.config.academiaModos[modo].title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t.config.academiaModos[modo].body}</p>
+              </button>
+            );
+          })}
+        </div>
       </Card>
       <Card>
         <Eyebrow>{t.config.laterTitle}</Eyebrow>

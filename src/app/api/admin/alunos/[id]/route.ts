@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isAdminSession } from "@/lib/academy/auth";
 import { isObjectId, jsonError, serverError, withDb } from "@/lib/academy/http";
 import { requireTutorSession } from "@/lib/academy/require-session";
 import { isAcademyRole } from "@/lib/academy/roles";
@@ -68,6 +69,10 @@ export async function PATCH(request: Request, { params }: Params) {
     }
 
     if (body.assignedTutorId !== undefined) {
+      // it gives that educator the person's record: not for an educator to take
+      if (!isAdminSession(session)) {
+        return jsonError("Só a administração define o educador de um membro", 403, { code: "ADMIN_ONLY" });
+      }
       if (body.assignedTutorId === null || body.assignedTutorId === "") {
         update.assignedTutorId = null;
       } else {

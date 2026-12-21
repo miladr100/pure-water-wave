@@ -13,7 +13,7 @@ import { UserAvatar } from "@/components/academy/user-avatar";
 import { Card, Eyebrow, Failed, LoadingBlock, Reais } from "@/components/painel/bits";
 import { OrientacaoDialog, type OrientacaoAlvo } from "@/components/painel/orientacao-dialog";
 import { PainelHeading } from "@/components/painel/painel-shell";
-import { usePainelMessages } from "@/components/painel/use-painel";
+import { usePainelEu, usePainelMessages } from "@/components/painel/use-painel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/academy/api-client";
 import type { HjConfidencial, HjPerfil } from "@/lib/hj/perfil";
 import { ETAPA_LABELS, ETAPA_ORDEM } from "@/lib/hj/testemunho";
-import { HJ_PROGRAMAS, type OrientacaoRow, type PessoaDetalhe, type PessoaPatchBody, type ProgramaCatalogo } from "@/lib/hj/types";
+import { HJ_PROGRAMAS, type OrientacaoRow, type PessoaDetalhe, type PessoaPatchBody, type PessoaRow, type ProgramaCatalogo } from "@/lib/hj/types";
 import { fmtDia } from "@/lib/hj/dates";
 
 const selectClass =
@@ -37,6 +37,7 @@ const fromTri = (value: TriState): boolean | null => (value === "" ? null : valu
 // panel (guests, RM). The academy's own page stays a link away.
 export function PessoaScreen({ pessoaId }: { pessoaId: string }) {
   const t = usePainelMessages();
+  const eu = usePainelEu();
   const { language } = useLocale();
   const detail = useApi<{ pessoa: PessoaDetalhe }>(`/api/admin/hj/pessoas/${pessoaId}`);
   const catalogo = useApi<{ programas: ProgramaCatalogo[] }>("/api/admin/hj/programas");
@@ -73,12 +74,14 @@ export function PessoaScreen({ pessoaId }: { pessoaId: string }) {
           </span>
         }
         actions={
-          <Button asChild variant="outline" className="rounded-full">
-            <Link href={`/admin/alunos/${pessoa.id}`}>
-              <GraduationCap className="h-4 w-4" />
-              {t.pessoa.academyLink}
-            </Link>
-          </Button>
+          eu?.modulos.academia ? (
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href={`/admin/alunos/${pessoa.id}`}>
+                <GraduationCap className="h-4 w-4" />
+                {t.pessoa.academyLink}
+              </Link>
+            </Button>
+          ) : null
         }
       />
 
@@ -130,6 +133,7 @@ export function PessoaScreen({ pessoaId }: { pessoaId: string }) {
         </div>
 
         <div className="space-y-6">
+          {eu?.papeis.administrador && !pessoa.papeis.educador ? <EducadorDireto pessoa={pessoa} onSaved={() => detail.reload()} /> : null}
           <PerfilForm key={pessoa.id} pessoa={pessoa} programas={catalogo.data?.programas ?? []} onSaved={() => detail.reload()} />
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -164,6 +168,49 @@ function Fact({ icon: Icon, children }: { icon: typeof Mail; children: React.Rea
       <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 truncate">{children}</span>
     </div>
+  );
+}
+
+// Administrators only: the educator who follows this person besides the
+// one of their team. It opens the person's record to that educator.
+function EducadorDireto({ pessoa, onSaved }: { pessoa: PessoaDetalhe; onSaved: () => void }) {
+  const t = usePainelMessages();
+  const { t: tApp } = useLocale();
+  const educadores = useApi<{ pessoas: PessoaRow[] }>("/api/admin/hj/pessoas?papel=educador");
+  const [busy, setBusy] = useState(false);
+
+  async function escolher(educadorId: string) {
+    setBusy(true);
+    try {
+      await api(`/api/admin/hj/pessoas/${pessoa.id}`, { method: "PATCH", body: { educadorId: educadorId || null } satisfies PessoaPatchBody });
+      toast.success(t.pessoa.followedBySaved);
+      onSaved();
+    } catch (error) {
+      toast.error(describeError(error, tApp));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <Label htmlFor="pessoa-educador" className="font-semibold">{t.pessoa.followedBy}</Label>
+      <p className="mb-3 mt-1 text-xs text-muted-foreground">{t.pessoa.followedByHint}</p>
+      <select
+        id="pessoa-educador"
+        className={selectClass}
+        value={pessoa.educadorDireto?.id ?? ""}
+        disabled={busy || !educadores.data}
+        onChange={(event) => void escolher(event.target.value)}
+      >
+        <option value="">{t.pessoa.followedByNone}</option>
+        {(educadores.data?.pessoas ?? []).map((educador) => (
+          <option key={educador.id} value={educador.id}>
+            {educador.nome}
+          </option>
+        ))}
+      </select>
+    </Card>
   );
 }
 

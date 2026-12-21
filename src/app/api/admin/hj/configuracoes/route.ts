@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { jsonError, serverError } from "@/lib/academy/http";
 import { projetoAtivo, projetoResumo } from "@/lib/hj/data";
-import { MODULO_TESTEMUNHO_MODOS, type ConfiguracoesAdmin, type ConfiguracoesBody } from "@/lib/hj/types";
+import { MODULO_ACADEMIA_MODOS, MODULO_TESTEMUNHO_MODOS, type ConfiguracoesAdmin, type ConfiguracoesBody } from "@/lib/hj/types";
 import { HjConfiguracao, hjConfiguracao } from "@/models/hj-configuracao";
 
 import { adminContext, educatorContext } from "../_lib/shared";
@@ -42,6 +42,12 @@ export async function PUT(request: Request) {
         return jsonError("Modo inválido", 400, { code: "INVALID_MODE" });
       }
       set["modulos.testemunho"] = body.modulos.testemunho;
+    }
+    if (body.modulos?.academia !== undefined) {
+      if (!MODULO_ACADEMIA_MODOS.includes(body.modulos.academia)) {
+        return jsonError("Modo inválido", 400, { code: "INVALID_MODE" });
+      }
+      set["modulos.academia"] = body.modulos.academia;
     }
     if (Object.keys(set).length === 0) {
       return jsonError("Nada para salvar", 400, { code: "EMPTY" });

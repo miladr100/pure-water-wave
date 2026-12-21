@@ -10,6 +10,7 @@ import { Card, Eyebrow, Failed, LoadingBlock, Reais } from "@/components/painel/
 import { usePainelEu, usePainelMessages } from "@/components/painel/use-painel";
 import { Button } from "@/components/ui/button";
 import type { SessionPayload } from "@/lib/academy/auth";
+import type { MinhasAvaliacoes } from "@/lib/avaliacoes/types";
 import { emAndamento, fmtDia, projetoDoInicio } from "@/lib/hj/dates";
 import { fmtReais } from "@/lib/hj/rm";
 import type { PainelInicio } from "@/lib/hj/types";
@@ -22,6 +23,7 @@ export function InicioScreen({ session }: { session: SessionPayload }) {
   const inicio = useApi<PainelInicio>("/api/painel/inicio");
   const me = useMe();
   const eu = usePainelEu();
+  const avaliacoes = useApi<MinhasAvaliacoes>("/api/painel/avaliacoes");
 
   if (inicio.error) {
     return <Failed error={inicio.error} onRetry={inicio.reload} />;
@@ -34,6 +36,9 @@ export function InicioScreen({ session }: { session: SessionPayload }) {
   const { projeto, hoje, rm, equipeHoje, testemunho, membro } = data;
   const relatorio = hoje.relatorio;
   const continueLesson = me?.continueLesson ?? null;
+  // the academy's card only while the administrator keeps the module on
+  const academia = Boolean(eu?.modulos.academia);
+  const avaliacoesPendentes = (avaliacoes.data?.avaliacoes ?? []).filter((item) => item.resultado === null || item.refazer).length;
   // The home is about the one project the course is doing today, never
   // fundraising and testimony together (Victor, 15/11/2026). The other
   // one stays a click away in the menu.
@@ -208,7 +213,16 @@ export function InicioScreen({ session }: { session: SessionPayload }) {
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        {continueLesson ? (
+        {avaliacoesPendentes > 0 ? (
+          <Link href="/painel/avaliacoes" className="flex items-center justify-between gap-4 rounded-3xl border border-primary/30 bg-secondary/40 p-5 text-foreground shadow-card transition hover:-translate-y-0.5">
+            <div>
+              <Eyebrow>{t.areas.avaliacoes}</Eyebrow>
+              <p className="mt-1 font-display text-lg font-semibold text-primary-deep">{t.avaliacoes.pendingCard(avaliacoesPendentes)}</p>
+            </div>
+            <ArrowRight className="h-5 w-5 shrink-0 text-primary" />
+          </Link>
+        ) : null}
+        {!academia ? null : continueLesson ? (
           <Link
             href={`/academia/cursos/${continueLesson.courseSlug}/aulas/${continueLesson.lessonId}`}
             className="group grid overflow-hidden rounded-3xl border border-border/60 bg-card text-foreground shadow-card transition hover:-translate-y-0.5 hover:shadow-glow sm:grid-cols-[10rem_minmax(0,1fr)]"

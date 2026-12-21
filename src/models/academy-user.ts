@@ -54,6 +54,9 @@ const academyUserSchema = new Schema(
     // HJ Team panel: a site administrator (always also an educator, role
     // tutor) who grants and removes the educator/administrator roles.
     isAdmin: { type: Boolean, default: false },
+    // An educator who opens every member's record in Pessoas, not only the
+    // members they follow. Administrators always do; they set this.
+    verTodosMembros: { type: Boolean, default: false },
     // HJ Team profile: the half the person fills in and sees, and the half
     // only educators see (see src/lib/hj/perfil.ts). `confidencial` is never
     // selected for the person themself.

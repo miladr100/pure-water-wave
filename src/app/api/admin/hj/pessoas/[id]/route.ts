@@ -3,7 +3,7 @@ import { Types } from "mongoose";
 
 import { isObjectId, jsonError, serverError } from "@/lib/academy/http";
 import { formatBirthday } from "@/lib/academy/profile";
-import { countsAsResult, pessoaRow, ref, sameId, USER_FIELDS, type EquipeDoc, type UserDoc } from "@/lib/hj/data";
+import { countsAsResult, pessoaRow, ref, sameId, USER_FIELDS, type EquipeDoc, type PanelContext, type UserDoc } from "@/lib/hj/data";
 import { confidencialDe, hjSetPaths, parsePerfilEducador, perfilDe } from "@/lib/hj/perfil";
 import { media } from "@/lib/hj/rm";
 import { CONVIDADO_ETAPAS, type ConvidadoEtapa, type PessoaDetalhe, type PessoaPatchBody } from "@/lib/hj/types";
@@ -11,6 +11,7 @@ import { AcademyUser } from "@/models/academy-user";
 import { HjConvidado } from "@/models/hj-convidado";
 import { HjEquipe } from "@/models/hj-equipe";
 import { HjRelatorio } from "@/models/hj-relatorio";
+import { pessoasVisiveis } from "@/lib/hj/alcance";
 
 import { educatorContext, textField } from "../../_lib/shared";
 
@@ -46,9 +47,20 @@ async function detalhe(user: UserDoc, hoje: string, projetoId: Types.ObjectId | 
     confidencial: confidencialDe(user.hj),
     anotacoes: user.tutorNotes ?? "",
     educadorResponsavel: ref(educador),
+    educadorDireto: ref(
+      user.assignedTutorId ? ((await AcademyUser.findById(user.assignedTutorId).select("fullName").lean()) as UserDoc | null) : null,
+    ),
     convidados: { total: guests.length, porEtapa },
     rm,
   };
+}
+
+// The record holds the confidential half and the educator's notes: an
+// educator opens it for the members they follow, unless the
+// administrators marked them as seeing everyone.
+async function podeVer(context: PanelContext, id: string) {
+  const visiveis = await pessoasVisiveis(context);
+  return !visiveis || visiveis.has(id);
 }
 
 // GET: one person's HJ Team profile, confidential half included — this
@@ -60,7 +72,7 @@ export async function GET(_request: Request, { params }: Params) {
       return result.response;
     }
     const { id } = await params;
-    if (!isObjectId(id)) {
+    if (!isObjectId(id) || !(await podeVer(result.context, id))) {
       return jsonError("Não encontrado", 404);
     }
     const user = (await AcademyUser.findById(id).select(USER_FIELDS).lean()) as UserDoc | null;
@@ -82,7 +94,7 @@ export async function PATCH(request: Request, { params }: Params) {
       return result.response;
     }
     const { id } = await params;
-    if (!isObjectId(id)) {
+    if (!isObjectId(id) || !(await podeVer(result.context, id))) {
       return jsonError("Não encontrado", 404);
     }
     const body = (await request.json().catch(() => ({}))) as Partial<PessoaPatchBody>;
@@ -90,6 +102,18 @@ export async function PATCH(request: Request, { params }: Params) {
     const set = hjSetPaths(parsed);
     if (typeof body.anotacoes === "string") {
       set.tutorNotes = textField(body.anotacoes, 5000);
+    }
+    if (body.educadorId !== undefined) {
+      if (!result.context.papeis.administrador) {
+        return jsonError("Só a administração define o educador de um membro", 403, { code: "ADMIN_ONLY" });
+      }
+      if (body.educadorId === null || body.educadorId === "") {
+        set.assignedTutorId = null;
+      } else if (body.educadorId === id || !isObjectId(body.educadorId) || !(await AcademyUser.exists({ _id: body.educadorId, role: "tutor" }))) {
+        return jsonError("Educador não encontrado", 400, { code: "EDUCATOR_NOT_FOUND" });
+      } else {
+        set.assignedTutorId = body.educadorId;
+      }
     }
     if (Object.keys(set).length === 0) {
       return jsonError("Nada para salvar", 400, { code: "EMPTY" });

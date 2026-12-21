@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 
 import { bestAttempt, lessonCompleted, progressPct } from "@/lib/academy/gating";
 import { bunnyPlaybackConfigured, bunnyUploadConfigured } from "@/lib/academy/bunny";
+import { adminQuestions } from "@/lib/academy/questions";
 import {
   loadCourseStructure,
   loadStudentState,
@@ -259,18 +260,7 @@ export function adminExam(exam: ExamFullDoc, attemptCount: number): AdminExam {
     passThreshold: exam.passThreshold,
     requiredToAdvance: Boolean(exam.requiredToAdvance),
     attemptCount,
-    questions: exam.questions.map((question) => ({
-      id: question._id.toString(),
-      qtype: question.qtype,
-      text: question.text,
-      statementIsTrue: Boolean(question.statementIsTrue),
-      explanation: question.explanation ?? { pt: "", en: "", es: "" },
-      options: (question.options ?? []).map((option) => ({
-        id: option._id.toString(),
-        text: option.text,
-        correct: Boolean(option.correct),
-      })),
-    })),
+    questions: adminQuestions(exam.questions),
   };
 }
 

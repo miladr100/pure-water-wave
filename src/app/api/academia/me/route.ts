@@ -3,7 +3,7 @@ import { Types } from "mongoose";
 
 import { createSessionToken, getSessionCookieOptions } from "@/lib/academy/auth";
 import { isCountry } from "@/lib/academy/countries";
-import { isObjectId, jsonError, serverError, withDb } from "@/lib/academy/http";
+import { jsonError, serverError, withDb } from "@/lib/academy/http";
 import { courseCard, lessonThumbnail, type CourseDoc, type LessonDoc } from "@/lib/academy/load";
 import type { MeResponse, ProfilePatchBody } from "@/lib/academy/types";
 import { pick } from "@/lib/academy/localized";
@@ -306,23 +306,10 @@ export async function PATCH(request: Request) {
       }
     }
 
-    // Tutors have no tutor of their own, and nobody is their own tutor: both
-    // are dropped without complaint rather than failing the whole save.
-    if (body.assignedTutorId !== undefined && session.role !== "tutor") {
-      if (body.assignedTutorId === null || body.assignedTutorId === "") {
-        update.assignedTutorId = null;
-      } else if (body.assignedTutorId === session.userId) {
-        // ignored
-      } else {
-        const tutor = isObjectId(body.assignedTutorId)
-          ? await AcademyUser.exists({ _id: body.assignedTutorId, role: "tutor" })
-          : null;
-        if (tutor) {
-          update.assignedTutorId = body.assignedTutorId;
-        } else {
-          fields.assignedTutorId = "tutor_not_found";
-        }
-      }
+    // Who follows a person is an administrator's to set: the educator
+    // named there opens the person's record and assigns their evaluations.
+    if (body.assignedTutorId !== undefined) {
+      fields.assignedTutorId = "admin_only";
     }
 
     if (Object.keys(fields).length > 0) {

@@ -5,6 +5,8 @@ import { ConfiguracoesScreen } from "@/components/painel/admin/configuracoes-scr
 import { isAdministrator } from "@/lib/academy/administrator";
 import { getSession } from "@/lib/academy/auth";
 
+export const metadata = { title: "Configurações" };
+
 export default async function AdminConfiguracoesPage() {
   const session = await getSession();
   if (!session) {

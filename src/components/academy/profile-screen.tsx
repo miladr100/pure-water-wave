@@ -24,9 +24,11 @@ import type { MeProfile, MeResponse } from "@/lib/academy/types";
 
 function ProfileHeaderCard({
   profile,
+  academia,
   onChanged,
 }: {
   profile: MeProfile;
+  academia: boolean;
   onChanged: () => void;
 }) {
   const { t, language } = useLocale();
@@ -62,7 +64,7 @@ function ProfileHeaderCard({
           <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
           {profile.createdAt ? (
             <p className="mt-1 text-xs text-muted-foreground">
-              {t.profile.memberSince(fmtDate(profile.createdAt, language))}
+              {(academia ? t.profile : t.profile.plain).memberSince(fmtDate(profile.createdAt, language))}
             </p>
           ) : null}
           <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
@@ -111,9 +113,17 @@ export function ProfileContent({
   session,
   layout = "grid",
   extra,
+  academia = true,
+  tutorCard = true,
 }: {
   session: SessionPayload;
   layout?: "grid" | "stack";
+  // False in the panel, whose own card already names the educator (the
+  // team's, or the one an administrator set).
+  tutorCard?: boolean;
+  // False where the academy module is switched off: nothing here names it
+  // and the choice about courses in other languages is left out.
+  academia?: boolean;
   // Drawn under the preferences: the panel adds its HJ Team card here.
   extra?: React.ReactNode;
 }) {
@@ -163,7 +173,7 @@ export function ProfileContent({
       )}
     >
           <div className="space-y-6">
-            <ProfileHeaderCard profile={profile} onChanged={reloadAll} />
+            <ProfileHeaderCard profile={profile} academia={academia} onChanged={reloadAll} />
             <ProfileDataForm profile={profile} onSaved={handleSaved} />
             <ProfileAccount
               profile={profile}
@@ -171,9 +181,9 @@ export function ProfileContent({
             />
           </div>
           <div className="space-y-6">
-            <ProfilePreferences profile={profile} onSaved={handleSaved} />
-            {session.role === "tutor" ? null : (
-              <ProfileTutor profile={profile} onSaved={handleSaved} />
+            <ProfilePreferences profile={profile} academia={academia} onSaved={handleSaved} />
+            {session.role === "tutor" || !tutorCard ? null : (
+              <ProfileTutor profile={profile} academia={academia} />
             )}
             {extra}
       </div>
@@ -182,7 +192,17 @@ export function ProfileContent({
   );
 }
 
-export function ProfileScreen({ session, extra }: { session: SessionPayload; extra?: React.ReactNode }) {
+export function ProfileScreen({
+  session,
+  extra,
+  academia = true,
+  tutorCard = true,
+}: {
+  session: SessionPayload;
+  extra?: React.ReactNode;
+  academia?: boolean;
+  tutorCard?: boolean;
+}) {
   const { t } = useLocale();
 
   return (
@@ -191,9 +211,9 @@ export function ProfileScreen({ session, extra }: { session: SessionPayload; ext
         <h1 className="font-display text-3xl font-semibold text-primary-deep md:text-4xl">
           {t.profile.heading}
         </h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">{t.profile.description}</p>
+        <p className="mt-3 max-w-2xl text-muted-foreground">{(academia ? t.profile : t.profile.plain).description}</p>
       </section>
-      <ProfileContent session={session} extra={extra} />
+      <ProfileContent session={session} extra={extra} academia={academia} tutorCard={tutorCard} />
     </div>
   );
 }

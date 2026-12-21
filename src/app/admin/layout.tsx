@@ -5,6 +5,9 @@ import { LocaleProvider } from "@/components/academy/locale-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { getSession, isTutorSession } from "@/lib/academy/auth";
 
+// Each page names itself in the tab; this is the rest of the title.
+export const metadata = { title: { template: "%s · Painel HJ Team", default: "Painel HJ Team" } };
+
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await getSession();
 

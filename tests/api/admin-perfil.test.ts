@@ -112,17 +112,17 @@ describe("Perfil HJ Team, programas e turmas, módulo Testemunho", () => {
 
     await signInAsPanel(membro);
     // no testimony project → hidden in automatic mode
-    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false, academia: false });
     // a testimony project running is not enough: the member's team has to work in it (Victor, 07/12/2026)
     const testemunho = await createProjeto({ nome: "Testemunho", tipo: "testemunho" });
-    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: false, academia: false });
     await createEquipe(testemunho._id, { nome: "Equipe T", membroIds: [membro._id] });
-    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: true });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: true, testemunho: true, academia: false });
     // someone whose only team is on the drive sees the testimony alone
     const soTestemunho = await createMember("Só Testemunho");
     await HjEquipe.updateOne({ projetoId: testemunho._id }, { $push: { membroIds: soTestemunho._id } });
     await signInAsPanel(soTestemunho);
-    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: false, testemunho: true });
+    expect((await readJson<PainelEu>(await getEu())).modulos).toEqual({ rm: false, testemunho: true, academia: false });
     await signInAsPanel(membro);
 
     await signInAsPanel(educador);
@@ -138,5 +138,31 @@ describe("Perfil HJ Team, programas e turmas, módulo Testemunho", () => {
     await signInAsPanel(educador);
     expect((await readJson<PainelEu>(await getEu())).modulos.testemunho).toBe(true);
     expect((await readJson<ConfiguracoesAdmin>(await getConfig())).modulos.testemunho).toBe("oculto");
+  });
+
+  it("the academy is off for everyone until an administrator switches it on", async () => {
+    const { educador, membro } = await createTeamSetup();
+    const admin = await createAdmin();
+    const put = (academia: string) => putConfig(jsonRequest("/api/admin/hj/configuracoes", { method: "PUT", body: { modulos: { academia } } }));
+
+    await signInAsPanel(educador);
+    expect((await readJson<PainelEu>(await getEu())).modulos.academia).toBe(false);
+    expect((await put("visivel")).status).toBe(404);
+
+    await signInAsPanel(admin);
+    expect((await readJson<ConfiguracoesAdmin>(await getConfig())).modulos.academia).toBe("oculto");
+    expect((await readJson<ErrorBody>(await put("auto"))).code).toBe("INVALID_MODE");
+    // the other module's setting is left as it was
+    expect((await readJson<ConfiguracoesAdmin>(await put("visivel"))).modulos).toEqual({ testemunho: "auto", academia: "visivel" });
+
+    for (const pessoa of [membro, educador, admin]) {
+      await signInAsPanel(pessoa);
+      expect((await readJson<PainelEu>(await getEu())).modulos.academia).toBe(true);
+    }
+
+    await signInAsPanel(admin);
+    await put("oculto");
+    await signInAsPanel(membro);
+    expect((await readJson<PainelEu>(await getEu())).modulos.academia).toBe(false);
   });
 });

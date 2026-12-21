@@ -15,15 +15,21 @@ export const PROJETO_TIPOS = ["arrecadacao", "testemunho"] as const;
 export const MODULO_TESTEMUNHO_MODOS = ["auto", "visivel", "oculto"] as const;
 export type ModuloTestemunhoModo = (typeof MODULO_TESTEMUNHO_MODOS)[number];
 
-export type Modulos = { rm: boolean; testemunho: boolean };
+// The academy (courses with videos): on or off for everyone. Off by
+// default since the HJ Team follows the conferences with evaluations
+// (Victor, 21/12/2026); the courses and their progress stay stored.
+export const MODULO_ACADEMIA_MODOS = ["visivel", "oculto"] as const;
+export type ModuloAcademiaModo = (typeof MODULO_ACADEMIA_MODOS)[number];
+
+export type Modulos = { rm: boolean; testemunho: boolean; academia: boolean };
 
 export type ConfiguracoesAdmin = {
-  modulos: { testemunho: ModuloTestemunhoModo };
+  modulos: { testemunho: ModuloTestemunhoModo; academia: ModuloAcademiaModo };
   projetoTestemunho: ProjetoResumo | null;
   testemunhoVisivelParaMembros: boolean;
 };
 
-export type ConfiguracoesBody = { modulos?: { testemunho?: ModuloTestemunhoModo } };
+export type ConfiguracoesBody = { modulos?: { testemunho?: ModuloTestemunhoModo; academia?: ModuloAcademiaModo } };
 
 // What the educator told a team or a member, written down.
 export const ORIENTACAO_MODULOS = ["testemunho", "rm"] as const;
@@ -626,6 +632,8 @@ export type PessoaRow = {
   // the one line under the name, per program (see src/lib/hj/perfil.ts)
   resumo: string;
   papeis: Papeis;
+  // educador que abre a ficha de todos os membros, não só dos que acompanha
+  verTodos: boolean;
   equipe: { id: string; nome: string; programa: HjPrograma } | null;
   criadoEm: string;
   ultimoAcesso: string | null;
@@ -638,6 +646,8 @@ export type PessoaDetalhe = PessoaRow & {
   confidencial: HjConfidencial;
   anotacoes: string;
   educadorResponsavel: PessoaRef | null;
+  // set by an administrator, on top of the team's educator
+  educadorDireto: PessoaRef | null;
   convidados: { total: number; porEtapa: Record<ConvidadoEtapa, number> };
   rm: { diasEnviados: number; totalCents: number; mediaCents: number } | null;
 };
@@ -646,6 +656,8 @@ export type PessoaPatchBody = {
   perfil?: Partial<HjPerfil>;
   confidencial?: Partial<HjConfidencial>;
   anotacoes?: string;
+  // administrators only: the educator who follows the person (null: none)
+  educadorId?: string | null;
 };
 
 export type ProgramaCatalogo = {
@@ -665,6 +677,7 @@ export type ProgramaBody = {
 export type PapeisBody = {
   educador?: boolean;
   administrador?: boolean;
+  verTodos?: boolean;
 };
 
 export type EquipeAdmin = {

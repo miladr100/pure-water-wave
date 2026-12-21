@@ -45,6 +45,7 @@ export type UserDoc = {
   language?: string;
   role: "student" | "tutor";
   isAdmin?: boolean;
+  verTodosMembros?: boolean;
   hj?: HjDoc | null;
   tutorNotes?: string;
   assignedTutorId?: Types.ObjectId | null;
@@ -117,7 +118,7 @@ export type ConvidadoDoc = {
 };
 
 // `hj.confidencial` rides along: only the educator routes ever send it out.
-export const USER_FIELDS = "fullName email phone country city birthday photoUpdatedAt language role isAdmin hj tutorNotes assignedTutorId createdAt lastSeenAt";
+export const USER_FIELDS = "fullName email phone country city birthday photoUpdatedAt language role isAdmin verTodosMembros hj tutorNotes assignedTutorId createdAt lastSeenAt";
 
 export const oid = (value: string | Types.ObjectId) =>
   typeof value === "string" ? new Types.ObjectId(value) : value;
@@ -152,6 +153,7 @@ export function pessoaRow(user: UserDoc, equipe: EquipeDoc | null, hoje: string)
       educador,
       administrador: educador && user.isAdmin === true,
     },
+    verTodos: educador && (user.isAdmin === true || user.verTodosMembros === true),
     equipe: equipe ? { id: equipe._id.toString(), nome: equipe.nome, programa: equipe.programa } : null,
     criadoEm: (user.createdAt ?? new Date()).toISOString(),
     ultimoAcesso: user.lastSeenAt ? user.lastSeenAt.toISOString() : null,
@@ -258,14 +260,16 @@ export async function loadContext(session: SessionPayload): Promise<PanelContext
 // team is on one — or as the administrator sets it (always / hidden,
 // docs/painel/decisoes-pendentes.md, Milad 13/11).
 export async function modulosDe(context: PanelContext): Promise<Modulos> {
-  if (context.papeis.educador) {
-    return { rm: true, testemunho: true };
-  }
   const config = await hjConfiguracao();
+  // the academy is on or off for everyone, educators included
+  const academia = config.modulos.academia === "visivel";
+  if (context.papeis.educador) {
+    return { rm: true, testemunho: true, academia };
+  }
   const testemunho =
     config.modulos.testemunho === "visivel" ? true : config.modulos.testemunho === "oculto" ? false : context.emProjetoAtivo.testemunho;
   const rm = context.emProjetoAtivo.rm || !context.emProjetoAtivo.testemunho;
-  return { rm, testemunho };
+  return { rm, testemunho, academia };
 }
 
 // The projects whose teams the person's screens count: every active one,

@@ -19,26 +19,35 @@ import type { AdminGradingRow } from "@/lib/academy/types";
 type Review = AdminGradingRow["reviews"][number];
 
 function ReviewRow({
+  apiBase,
   attemptId,
   review,
+  placeholder,
+  edit,
   onReviewed,
 }: {
+  apiBase: string;
+  placeholder?: string;
+  // where a review can be changed or undone after it was marked
+  edit?: { change: string; undo: string; cancel: string; maxLength: number };
   attemptId: string;
   review: Review;
-  onReviewed: (questionId: string, feedback: string) => void;
+  onReviewed: (questionId: string, feedback: string, reviewed: boolean) => void;
 }) {
   const { t } = useLocale();
   const [feedback, setFeedback] = useState(review.feedback);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
 
-  async function markReviewed() {
+  async function save(reviewed: boolean) {
     setBusy(true);
     try {
-      await api(`/api/admin/correcoes/${attemptId}`, {
+      await api(`${apiBase}/${attemptId}`, {
         method: "PATCH",
-        body: { questionId: review.questionId, feedback, reviewed: true },
+        body: { questionId: review.questionId, feedback, reviewed },
       });
-      onReviewed(review.questionId, feedback);
+      onReviewed(review.questionId, feedback, reviewed);
+      setEditing(false);
       toast.success(t.admin.saved);
     } catch (error) {
       toastError(error, t.common.error);
@@ -56,22 +65,55 @@ function ReviewRow({
           {review.reviewed ? <Badge variant="secondary">{t.exam.reviewed}</Badge> : null}
         </div>
       </div>
-      <p className="whitespace-pre-line rounded-lg bg-secondary/60 p-3 text-sm">{review.answer}</p>
-      {review.reviewed ? (
-        review.feedback ? (
-          <p className="whitespace-pre-line text-sm text-muted-foreground">{review.feedback}</p>
-        ) : null
+      <p className="whitespace-pre-line break-words rounded-lg bg-secondary/60 p-3 text-sm [overflow-wrap:anywhere]">{review.answer}</p>
+      {review.reviewed && !editing ? (
+        <>
+          {review.feedback ? (
+            <p className="whitespace-pre-line break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{review.feedback}</p>
+          ) : null}
+          {edit ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" size="sm" variant="ghost" className="rounded-full" disabled={busy} onClick={() => void save(false)}>
+                {edit.undo}
+              </Button>
+              <Button type="button" size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => setEditing(true)}>
+                {edit.change}
+              </Button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <>
           <Textarea
             value={feedback}
             onChange={(event) => setFeedback(event.target.value)}
-            placeholder={t.admin.feedbackPlaceholder}
+            placeholder={placeholder ?? t.admin.feedbackPlaceholder}
             rows={3}
             disabled={busy}
+            maxLength={edit?.maxLength}
           />
-          <div className="flex justify-end">
-            <Button type="button" size="sm" className="rounded-full" disabled={busy} onClick={() => void markReviewed()}>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {edit && feedback.length > edit.maxLength * 0.9 ? (
+              <span className="mr-auto text-xs tabular-nums text-muted-foreground">
+                {feedback.length}/{edit.maxLength}
+              </span>
+            ) : null}
+            {editing && edit ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="rounded-full"
+                disabled={busy}
+                onClick={() => {
+                  setFeedback(review.feedback);
+                  setEditing(false);
+                }}
+              >
+                {edit.cancel}
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" className="rounded-full" disabled={busy} onClick={() => void save(true)}>
               {busy ? t.common.saving : t.admin.markReviewed}
             </Button>
           </div>
@@ -81,20 +123,38 @@ function ReviewRow({
   );
 }
 
-export function Grading() {
+// The inbox of written answers. The academy's activities and the panel's
+// evaluations each have their own, drawn by this one screen.
+export function Grading({
+  apiBase = "/api/admin/correcoes",
+  studentHref = (id: string) => `/admin/alunos/${id}`,
+  copy,
+}: {
+  apiBase?: string;
+  studentHref?: (id: string) => string;
+  copy?: {
+    title: string;
+    description: string;
+    empty: string;
+    feedbackPlaceholder?: string;
+    // the evaluations let a review be changed, and list the ones already read
+    edit?: { change: string; undo: string; cancel: string; showReviewed: string; maxLength: number };
+  };
+}) {
   const { t } = useLocale();
   const formatDate = useDateFormat();
   const [rows, setRows] = useState<AdminGradingRow[] | null>(null);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
-    api<{ rows: AdminGradingRow[] }>("/api/admin/correcoes")
+    api<{ rows: AdminGradingRow[] }>(all ? `${apiBase}?todas=1` : apiBase)
       .then((data) => setRows(data.rows))
       .catch((error) => toastError(error, t.common.error));
-  }, [t]);
+  }, [t, apiBase, all]);
 
   // Reviewed rows stay on screen until the page reloads, so the tutor can
   // still see what they just wrote; an attempt leaves only once it's fully done.
-  function handleReviewed(attemptId: string, questionId: string, feedback: string) {
+  function handleReviewed(attemptId: string, questionId: string, feedback: string, reviewed: boolean) {
     setRows((current) =>
       current
         ? current.map((row) =>
@@ -103,7 +163,7 @@ export function Grading() {
                   ...row,
                   reviews: row.reviews.map((review) =>
                     review.questionId === questionId
-                      ? { ...review, reviewed: true, feedback, gradedAt: new Date().toISOString() }
+                      ? { ...review, reviewed, feedback, gradedAt: new Date().toISOString() }
                       : review,
                   ),
                 }
@@ -115,7 +175,14 @@ export function Grading() {
 
   return (
     <>
-      <PageHeading title={t.admin.gradingHeading} description={t.admin.gradingDescription} />
+      <PageHeading title={copy?.title ?? t.admin.gradingHeading} description={copy?.description ?? t.admin.gradingDescription} />
+
+      {copy?.edit ? (
+        <label className="mb-5 flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={all} onChange={(event) => setAll(event.target.checked)} />
+          {copy.edit.showReviewed}
+        </label>
+      ) : null}
 
       {!rows ? (
         <div className="space-y-4">
@@ -124,18 +191,18 @@ export function Grading() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t.admin.noGrading}</p>
+        <p className="text-sm text-muted-foreground">{copy?.empty ?? t.admin.noGrading}</p>
       ) : (
         <div className="space-y-6">
           {rows.map((row) => (
             <Card key={row.attemptId} className="border-border/60 shadow-card">
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-baseline justify-between gap-2 font-display text-lg">
-                  <Link href={`/admin/alunos/${row.studentId}`} className="hover:underline">
+                  <Link href={studentHref(row.studentId)} className="hover:underline">
                     {row.studentName}
                   </Link>
                   <span className="text-sm font-normal text-muted-foreground">
-                    {row.courseTitle} · {row.examLabel} · {formatDate(row.submittedAt)}
+                    {[row.courseTitle, row.examLabel, formatDate(row.submittedAt)].filter(Boolean).join(" · ")}
                   </span>
                 </CardTitle>
               </CardHeader>
@@ -144,9 +211,12 @@ export function Grading() {
                   <div key={review.questionId}>
                     {index > 0 ? <Separator className="mb-5" /> : null}
                     <ReviewRow
+                      apiBase={apiBase}
                       attemptId={row.attemptId}
                       review={review}
-                      onReviewed={(questionId, feedback) => handleReviewed(row.attemptId, questionId, feedback)}
+                      placeholder={copy?.feedbackPlaceholder}
+                      edit={copy?.edit}
+                      onReviewed={(questionId, feedback, reviewed) => handleReviewed(row.attemptId, questionId, feedback, reviewed)}
                     />
                   </div>
                 ))}

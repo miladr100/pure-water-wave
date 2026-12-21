@@ -7,6 +7,7 @@ import { GET as getEquipes, POST as postEquipe } from "@/app/api/admin/hj/equipe
 import { DELETE as deleteEquipe, PATCH as patchEquipe } from "@/app/api/admin/hj/equipes/[id]/route";
 import { GET as getInicio } from "@/app/api/admin/hj/inicio/route";
 import { GET as getPessoas } from "@/app/api/admin/hj/pessoas/route";
+import { GET as getPessoa, PATCH as patchPessoa } from "@/app/api/admin/hj/pessoas/[id]/route";
 import { POST as postPapeis } from "@/app/api/admin/hj/pessoas/[id]/papeis/route";
 import { GET as getProjetos, POST as postProjeto } from "@/app/api/admin/hj/projetos/route";
 import { PATCH as patchProjeto } from "@/app/api/admin/hj/projetos/[id]/route";
@@ -105,6 +106,54 @@ describe("roles", () => {
     expect(educators.pessoas.map((p) => p.id).sort()).toEqual([educador._id.toString(), admin._id.toString()].sort());
     const admins = await readJson<{ pessoas: PessoaRow[] }>(await getPessoas(jsonRequest("/api/admin/hj/pessoas?papel=administrador")));
     expect(admins.pessoas.map((p) => p.id)).toEqual([admin._id.toString()]);
+  });
+
+  it("an educator opens the records of the members they follow; one marked by an administrator opens everyone's", async () => {
+    const { membro, capita, educador } = await createTeamSetup();
+    const admin = await createAdmin();
+    const outro = await createMember("De Outra Equipe");
+    const direto = await createMember("Seguido Direto");
+    await AcademyUser.updateOne({ _id: direto._id }, { $set: { assignedTutorId: educador._id } });
+    const ids = async () =>
+      (await readJson<{ pessoas: PessoaRow[] }>(await getPessoas(jsonRequest("/api/admin/hj/pessoas")))).pessoas.map((p) => p.id);
+    const ficha = (id: string) => getPessoa(jsonRequest(`/api/admin/hj/pessoas/${id}`), params({ id }));
+    const anotar = (id: string) =>
+      patchPessoa(jsonRequest(`/api/admin/hj/pessoas/${id}`, { method: "PATCH", body: { anotacoes: "nota" } }), params({ id }));
+
+    await signInAsPanel(educador);
+    const meus = await ids();
+    expect(meus).toEqual(expect.arrayContaining([membro._id.toString(), capita._id.toString(), direto._id.toString(), educador._id.toString()]));
+    expect(meus).not.toContain(outro._id.toString());
+    expect(meus).not.toContain(admin._id.toString());
+    expect((await ficha(membro._id.toString())).status).toBe(200);
+    expect((await ficha(direto._id.toString())).status).toBe(200);
+    expect((await ficha(outro._id.toString())).status).toBe(404);
+    expect((await anotar(outro._id.toString())).status).toBe(404);
+    // only an administrator changes who sees everyone
+    expect((await papeis(educador._id.toString(), { verTodos: true })).status).toBe(404);
+
+    await signInAsPanel(admin);
+    expect((await papeis(educador._id.toString(), { verTodos: true })).status).toBe(200);
+    await signInAsPanel(educador);
+    expect(await ids()).toContain(outro._id.toString());
+    expect((await ficha(outro._id.toString())).status).toBe(200);
+    expect((await anotar(outro._id.toString())).status).toBe(200);
+
+    // who follows a member directly is an administrator's to set
+    const seguir = (id: string, educadorId: string | null) =>
+      patchPessoa(jsonRequest(`/api/admin/hj/pessoas/${id}`, { method: "PATCH", body: { educadorId } }), params({ id }));
+    expect((await seguir(membro._id.toString(), educador._id.toString())).status).toBe(403);
+    await signInAsPanel(admin);
+    expect((await seguir(outro._id.toString(), outro._id.toString())).status).toBe(400);
+    const seguido = await readJson<{ pessoa: { educadorDireto: { id: string } | null } }>(await seguir(outro._id.toString(), educador._id.toString()));
+    expect(seguido.pessoa.educadorDireto?.id).toBe(educador._id.toString());
+    expect((await readJson<{ pessoa: { educadorDireto: unknown } }>(await seguir(outro._id.toString(), null))).pessoa.educadorDireto).toBeNull();
+
+    // the permission goes away with the educator role
+    await signInAsPanel(admin);
+    await papeis(educador._id.toString(), { educador: false });
+    await papeis(educador._id.toString(), { educador: true });
+    expect((await AcademyUser.findById(educador._id).lean())!.verTodosMembros).toBe(false);
   });
 });
 

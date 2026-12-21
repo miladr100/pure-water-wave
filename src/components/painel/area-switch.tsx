@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, GraduationCap, LayoutDashboard, Library, Wallet } from "lucide-react";
+import { Check, ChevronDown, ClipboardCheck, GraduationCap, LayoutDashboard, Library, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -24,8 +24,8 @@ export function rememberArea(area: Area) {
   }
 }
 
-// The switch between the modules: Painel, Contabilidade, Academia,
-// Biblioteca — a list that opens on click (Victor, 14/11/2026).
+// The switch between the modules: Painel, Contabilidade, Avaliações,
+// Academia, Biblioteca — a list that opens on click (Victor, 14/11/2026).
 // Restauração Material and Testemunho are items of the Painel's own menu,
 // not modules (Victor, 15/11/2026). The accounting entry appears to
 // educators, administrators and team captains.
@@ -49,12 +49,17 @@ export function AreaSwitch({
   const current = areaOf(pathname);
   const tutor = session.role === "tutor";
   const showContabilidade = tutor || Boolean(eu?.papeis.capitao) || current === "contabilidade";
+  // the academy is a module the administrator switches on (Configurações)
+  const showAcademia = Boolean(eu?.modulos.academia) || current === "academia";
   const items: { area: Area; href: string; label: string; icon: typeof LayoutDashboard }[] = [
     { area: "painel", href: tutor ? "/admin" : "/painel", label: t.areas.painel, icon: LayoutDashboard },
     ...(showContabilidade
       ? [{ area: "contabilidade" as const, href: tutor ? "/admin/contabilidade" : "/painel/contabilidade", label: t.areas.contabilidade, icon: Wallet }]
       : []),
-    { area: "academia", href: tutor ? "/admin/academia" : "/academia", label: t.areas.academia, icon: GraduationCap },
+    { area: "avaliacoes", href: tutor ? "/admin/avaliacoes" : "/painel/avaliacoes", label: t.areas.avaliacoes, icon: ClipboardCheck },
+    ...(showAcademia
+      ? [{ area: "academia" as const, href: tutor ? "/admin/academia" : "/academia", label: t.areas.academia, icon: GraduationCap }]
+      : []),
     { area: "biblioteca", href: "/biblioteca", label: t.areas.biblioteca, icon: Library },
   ];
   const atual = items.find((item) => item.area === current) ?? items[0];

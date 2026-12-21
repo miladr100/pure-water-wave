@@ -185,7 +185,8 @@ export function QuestionEditor({
         <div className="space-y-3">
           <p className="text-sm font-medium">{t.admin.options}</p>
           {question.options.map((option) => (
-            <div key={option.id} className="flex items-start gap-3 rounded-lg border border-border/60 p-3">
+            // on a phone the text takes a row of its own, under "correct" and the bin
+            <div key={option.id} className="flex flex-wrap items-start gap-3 rounded-lg border border-border/60 p-3">
               <label className="mt-1 flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                 <Checkbox
                   checked={option.correct}
@@ -206,14 +207,14 @@ export function QuestionEditor({
                 }
                 required
                 disabled={disabled}
-                className="min-w-0 flex-1"
+                className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1"
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 aria-label={t.common.delete}
-                className="shrink-0 text-muted-foreground"
+                className="ml-auto shrink-0 text-muted-foreground sm:ml-0"
                 disabled={disabled || question.options.length <= 2}
                 onClick={() =>
                   onChange({ ...question, options: question.options.filter((item) => item.id !== option.id) })

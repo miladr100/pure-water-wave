@@ -5,7 +5,7 @@ import type { UserLanguage } from "@/lib/user-languages";
 // languages fall back to it until the group asks for translations. Every
 // screen reads copy through `usePainelMessages()`.
 export type PainelMessages = {
-  areas: { painel: string; rm: string; rmShort: string; testemunho: string; contabilidade: string; academia: string; biblioteca: string; admin: string; switchLabel: string };
+  areas: { painel: string; rm: string; rmShort: string; testemunho: string; contabilidade: string; academia: string; avaliacoes: string; biblioteca: string; admin: string; switchLabel: string };
   shell: {
     painelTitle: string;
     adminTitle: string;
@@ -264,6 +264,9 @@ export type PainelMessages = {
     newEducator: string;
     importCsv: string;
     makeEducator: string;
+    seeAllMembers: string;
+    seeOwnMembers: string;
+    seesEveryone: string;
     removeEducator: string;
     makeAdmin: string;
     removeAdmin: string;
@@ -318,6 +321,10 @@ export type PainelMessages = {
     noRecentEvents: string;
   };
   pessoa: {
+    followedBy: string;
+    followedByHint: string;
+    followedByNone: string;
+    followedBySaved: string;
     profileTitle: string;
     basicData: string;
     age: (n: number) => string;
@@ -481,6 +488,119 @@ export type PainelMessages = {
     educatorsAlways: string;
     laterTitle: string;
     saved: string;
+    academiaModule: string;
+    academiaBody: string;
+    academiaModos: Record<"visivel" | "oculto", { title: string; body: string }>;
+  };
+  avaliacoes: {
+    myTitle: string;
+    myDescription: string;
+    none: string;
+    todo: string;
+    done: string;
+    start: string;
+    seeResult: string;
+    questions: (n: number) => string;
+    minimum: (pct: number) => string;
+    passed: string;
+    notPassed: string;
+    awaitingReview: string;
+    oneAttempt: string;
+    retakesAllowed: string;
+    backToList: string;
+    introTitle: string;
+    introOnce: string;
+    introRetake: string;
+    introWritten: string;
+    onceLine: string;
+    retakeLine: string;
+    noScore: string;
+    writtenOnly: string;
+    minimumIs: (pct: number) => string;
+    retry: string;
+    pendingCard: (n: number) => string;
+    descriptionAdmin: string;
+    descriptionEducator: string;
+    new: string;
+    titleLabel: string;
+    titlePlaceholder: string;
+    create: string;
+    noneAdmin: string;
+    noneEducator: string;
+    draft: string;
+    published: string;
+    assignedCount: (n: number) => string;
+    doneOf: (done: number, total: number) => string;
+    approvedOf: (approved: number, done: number) => string;
+    average: (pct: number) => string;
+    averageLabel: string;
+    askRetake: string;
+    sentHeadline: string;
+    changedWhileAnswering: string;
+    leaveConfirm: string;
+    doneChip: string;
+    unsavedConfirm: string;
+    hasAttemptsNote: string;
+    thresholdInvalid: string;
+    editReview: string;
+    undoReview: string;
+    cancelEdit: string;
+    showReviewed: string;
+    attemptN: (n: number, pct: number) => string;
+    sittingCounts: (n: number, total: number) => string;
+    sittingOther: (n: number, total: number, counting: number, pct: number) => string;
+    counts: string;
+    cancelRetake: string;
+    retakePending: string;
+    retakeAsked: string;
+    retakeCancelled: string;
+    retakeRequested: string;
+    retakeAction: string;
+    feedbackPlaceholder: string;
+    approvedLabel: string;
+    doneLabel: string;
+    toCorrect: (n: number) => string;
+    settings: string;
+    descriptionLabel: string;
+    descriptionHint: string;
+    passThreshold: string;
+    allowRetakes: string;
+    allowRetakesHint: string;
+    publish: string;
+    unpublish: string;
+    draftHint: string;
+    publishedHint: string;
+    questionsTitle: string;
+    preview: string;
+    previewNote: string;
+    backToEvaluation: string;
+    deleteTitle: string;
+    deleteBody: string;
+    members: string;
+    membersAdmin: string;
+    membersEducator: string;
+    assign: string;
+    search: string;
+    selectAll: (n: number) => string;
+    selectedCount: (n: number) => string;
+    clearAll: (n: number) => string;
+    noneAssigned: string;
+    noMatch: string;
+    noMembers: string;
+    publishFirst: string;
+    results: string;
+    resultsNone: string;
+    member: string;
+    result: string;
+    notTaken: string;
+    attempts: (n: number) => string;
+    seeAnswers: string;
+    answersOf: (name: string) => string;
+    byQuestion: string;
+    rightOf: (right: number, total: number) => string;
+    corrections: string;
+    correctionsDescription: string;
+    noCorrections: string;
   };
   missao: {
     title: string;
@@ -542,7 +662,7 @@ export type PainelMessages = {
 };
 
 const pt: PainelMessages = {
-  areas: { painel: "Painel", rm: "Restauração Material", rmShort: "RM", testemunho: "Testemunho", contabilidade: "Contabilidade", academia: "Academia", biblioteca: "Biblioteca", admin: "Administração", switchLabel: "Módulo" },
+  areas: { painel: "Painel", rm: "Restauração Material", rmShort: "RM", testemunho: "Testemunho", contabilidade: "Contabilidade", academia: "Academia", avaliacoes: "Avaliações", biblioteca: "Biblioteca", admin: "Administração", switchLabel: "Módulo" },
   shell: {
     painelTitle: "Painel HJ Team",
     adminTitle: "Administração",
@@ -801,6 +921,9 @@ const pt: PainelMessages = {
     newEducator: "Novo educador(a)",
     importCsv: "Importar CSV",
     makeEducator: "Tornar educador",
+    seeAllMembers: "Ver todos os membros",
+    seeOwnMembers: "Ver só os seus membros",
+    seesEveryone: "Vê todos os membros",
     removeEducator: "Tirar de educador",
     makeAdmin: "Tornar administrador",
     removeAdmin: "Tirar de administrador",
@@ -855,6 +978,10 @@ const pt: PainelMessages = {
     noRecentEvents: "Nenhum acontecimento registrado ainda.",
   },
   pessoa: {
+    followedBy: "Educador(a) que acompanha",
+    followedByHint: "Além do educador da equipe. Quem for escolhido aqui abre a ficha deste membro e pode atribuir avaliações a ele.",
+    followedByNone: "Ninguém além do educador da equipe",
+    followedBySaved: "Educador(a) atualizado(a).",
     profileTitle: "Perfil",
     basicData: "Dados básicos",
     age: (n) => `${n} anos`,
@@ -1022,6 +1149,124 @@ const pt: PainelMessages = {
     educatorsAlways: "Educadores e administradores sempre veem o módulo, para preparar o próximo testemunho.",
     laterTitle: "Lembretes e integrações",
     saved: "Configuração salva",
+    academiaModule: "Módulo Academia",
+    academiaBody: "Os cursos com vídeos. As avaliações não dependem deste módulo.",
+    academiaModos: {
+      visivel: { title: "Visível", body: "A Academia aparece no menu de membros e educadores." },
+      oculto: { title: "Oculta", body: "Ninguém vê a Academia; os cursos e o progresso ficam guardados." },
+    },
+  },
+  avaliacoes: {
+    myTitle: "Minhas avaliações",
+    myDescription: "As provas das conferências que os educadores pediram para você fazer.",
+    none: "Nenhuma avaliação foi atribuída a você ainda.",
+    todo: "Para fazer",
+    done: "Feitas",
+    start: "Fazer a avaliação",
+    seeResult: "Ver resultado",
+    questions: (n) => (n === 1 ? "1 pergunta" : `${n} perguntas`),
+    minimum: (pct) => `Mínimo ${pct}%`,
+    passed: "Aprovado",
+    notPassed: "Não aprovado",
+    awaitingReview: "Aguardando revisão",
+    oneAttempt: "Só pode ser feita uma vez",
+    retakesAllowed: "Pode refazer",
+    backToList: "Voltar para as avaliações",
+    introTitle: "Antes de começar",
+    introOnce:
+      "As perguntas de múltipla escolha são corrigidas na hora. As respostas escritas são lidas por um educador e não contam na nota. Esta avaliação só pode ser enviada uma vez.",
+    introRetake:
+      "As perguntas de múltipla escolha são corrigidas na hora. As respostas escritas são lidas por um educador e não contam na nota. Você pode refazer a avaliação depois de enviar.",
+    introWritten: "As respostas são lidas por um educador. Esta avaliação não tem nota.",
+    onceLine: "Ela só pode ser enviada uma vez.",
+    retakeLine: "Você pode refazê-la depois de enviar.",
+    noScore: "Sem nota",
+    writtenOnly: "Respostas escritas, sem nota.",
+    minimumIs: (pct) => `A nota mínima é ${pct}%.`,
+    retry: "Refazer a avaliação",
+    pendingCard: (n) => (n === 1 ? "1 avaliação para fazer" : `${n} avaliações para fazer`),
+    descriptionAdmin: "Escreva as provas das conferências. Os educadores atribuem cada uma aos membros das suas equipes.",
+    descriptionEducator: "Atribua as provas aos membros das suas equipes e acompanhe os resultados.",
+    new: "Nova avaliação",
+    titleLabel: "Título",
+    titlePlaceholder: "Ex.: Princípio da Criação",
+    create: "Criar",
+    noneAdmin: "Nenhuma avaliação ainda.",
+    noneEducator: "Nenhuma avaliação publicada ainda.",
+    draft: "Rascunho",
+    published: "Publicada",
+    assignedCount: (n) => (n === 1 ? "1 membro atribuído" : `${n} membros atribuídos`),
+    doneOf: (done, total) => `${done} de ${total} fizeram`,
+    approvedOf: (approved, done) => `${approved} de ${done} aprovados`,
+    average: (pct) => `Média ${pct}%`,
+    averageLabel: "Média",
+    askRetake: "Pedir para refazer",
+    sentHeadline: "Respostas enviadas",
+    changedWhileAnswering: "A avaliação foi atualizada enquanto você respondia. Confira as perguntas; o que você já respondeu continua aqui.",
+    leaveConfirm: "Se você sair agora, as respostas desta avaliação se perdem. Sair mesmo assim?",
+    doneChip: "Feita",
+    unsavedConfirm: "Há alterações que ainda não foram salvas. Sair sem salvar?",
+    hasAttemptsNote: "Esta avaliação já foi respondida. O que mudar aqui vale para as próximas tentativas; as já enviadas ficam como foram corrigidas.",
+    thresholdInvalid: "A nota mínima é um número inteiro de 0 a 100.",
+    editReview: "Editar",
+    undoReview: "Desfazer revisão",
+    cancelEdit: "Cancelar",
+    showReviewed: "Mostrar também as já revisadas",
+    attemptN: (n, pct) => `${n}ª tentativa · ${pct}%`,
+    sittingCounts: (n, total) => `Esta é a sua ${n}ª tentativa de ${total}, a que vale como resultado.`,
+    sittingOther: (n, total, counting, pct) => `Esta é a sua ${n}ª tentativa de ${total}. O resultado que vale é o da ${counting}ª tentativa (${pct}%).`,
+    counts: "vale",
+    cancelRetake: "Cancelar pedido",
+    retakePending: "Vai refazer",
+    retakeAsked: "O membro já pode refazer a avaliação.",
+    retakeCancelled: "Pedido cancelado.",
+    retakeRequested: "Seu educador pediu para refazer",
+    retakeAction: "Refazer a avaliação",
+    feedbackPlaceholder: "Comentário para o membro (opcional)",
+    approvedLabel: "Aprovados",
+    doneLabel: "Fizeram",
+    toCorrect: (n) => (n === 1 ? "1 resposta para corrigir" : `${n} respostas para corrigir`),
+    settings: "Dados da avaliação",
+    descriptionLabel: "Descrição",
+    descriptionHint: "Aparece para o membro na lista de avaliações.",
+    passThreshold: "Nota mínima (%)",
+    allowRetakes: "Permitir refazer",
+    allowRetakesHint: "Desligado, cada membro envia a avaliação uma única vez.",
+    publish: "Publicar",
+    unpublish: "Voltar a rascunho",
+    draftHint: "Só os administradores veem um rascunho.",
+    publishedHint: "Os educadores já podem atribuí-la aos membros.",
+    questionsTitle: "Perguntas",
+    preview: "Ver como membro",
+    previewNote: "Pré-visualização: as respostas não são guardadas.",
+    backToEvaluation: "Voltar para a avaliação",
+    deleteTitle: "Excluir a avaliação?",
+    deleteBody: "A avaliação e as atribuições são apagadas. Não é possível excluir uma avaliação que já tem respostas.",
+    members: "Membros",
+    membersAdmin: "Quem deve fazer esta avaliação.",
+    membersEducator: "Os membros que você acompanha e que devem fazer esta avaliação.",
+    assign: "Atribuir membros",
+    search: "Nome, equipe, programa ou turma",
+    selectAll: (n) => (n === 1 ? "Marcar o único da lista" : `Marcar os ${n} da lista`),
+    clearAll: (n) => (n === 1 ? "Desmarcar o único da lista" : `Desmarcar os ${n} da lista`),
+    selectedCount: (n) => (n === 1 ? "1 selecionado" : `${n} selecionados`),
+    noneAssigned: "Nenhum membro atribuído ainda.",
+    noMatch: "Nenhum membro encontrado.",
+    noMembers: "Você ainda não acompanha nenhuma equipe com membros.",
+    publishFirst: "Publique a avaliação para atribuí-la aos membros.",
+    results: "Resultados",
+    resultsNone: "Os resultados aparecem aqui quando a avaliação for atribuída.",
+    member: "Membro",
+    result: "Resultado",
+    notTaken: "Não fez",
+    attempts: (n) => (n === 1 ? "1 tentativa" : `${n} tentativas`),
+    seeAnswers: "Ver respostas",
+    answersOf: (name) => `Respostas de ${name}`,
+    byQuestion: "Acertos por pergunta",
+    rightOf: (right, total) => `${right} de ${total}`,
+    corrections: "Correções",
+    correctionsDescription: "As respostas escritas dos seus membros, para ler e comentar.",
+    noCorrections: "Nenhuma resposta para corrigir.",
   },
   missao: {
     title: "Áreas de missão",

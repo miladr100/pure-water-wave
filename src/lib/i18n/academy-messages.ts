@@ -274,6 +274,8 @@ export type AppMessages = {
     noTutorsYet: string;
     tutorSaved: string;
     memberSince: (date: string) => string;
+    // the same three lines where the academy module is switched off
+    plain: { description: string; tutorHint: string; memberSince: (date: string) => string };
     incompleteTitle: string;
     incompleteBody: string;
     incompleteCta: string;
@@ -715,11 +717,16 @@ const pt: AppMessages = {
     otherLanguage: "Ver cursos em outros idiomas",
     otherLanguageHint: "Por padrão você vê só os cursos gravados no seu idioma.",
     tutorSection: "Meu educador(a)",
-    tutorHint: "Quem acompanha o seu caminho na academia. Você pode mudar quando quiser.",
+    tutorHint: "Quem acompanha o seu caminho na academia. É a administração que define.",
     tutorNone: "Sem educador(a) por enquanto",
     noTutorsYet: "Ainda não há educadores disponíveis.",
     tutorSaved: "Educador(a) atualizado(a).",
     memberSince: (date) => `Na academia desde ${date}`,
+    plain: {
+      description: "Seus dados, sua conta e suas preferências.",
+      tutorHint: "Quem acompanha o seu caminho. É a administração que define.",
+      memberSince: (date) => `Conta criada em ${date}`,
+    },
     incompleteTitle: "Complete seu perfil",
     incompleteBody: "Falta telefone ou data de nascimento. Isso ajuda o educador a entrar em contato.",
     incompleteCta: "Completar perfil",
@@ -1167,11 +1174,16 @@ const en: AppMessages = {
     otherLanguage: "Show courses in other languages",
     otherLanguageHint: "By default you only see courses recorded in your language.",
     tutorSection: "My educator",
-    tutorHint: "Who follows your path in the academy. You can change it any time.",
+    tutorHint: "Who follows your path in the academy. The administrators set it.",
     tutorNone: "No educator for now",
     noTutorsYet: "No educators available yet.",
     tutorSaved: "Educator updated.",
     memberSince: (date) => `In the academy since ${date}`,
+    plain: {
+      description: "Your details, your account and your preferences.",
+      tutorHint: "Who follows your path. The administrators set it.",
+      memberSince: (date) => `Account created on ${date}`,
+    },
     incompleteTitle: "Complete your profile",
     incompleteBody: "Phone or date of birth is missing. It helps your educator reach you.",
     incompleteCta: "Complete profile",
@@ -1619,11 +1631,16 @@ const es: AppMessages = {
     otherLanguage: "Ver cursos en otros idiomas",
     otherLanguageHint: "Por defecto ves solo los cursos grabados en tu idioma.",
     tutorSection: "Mi educador(a)",
-    tutorHint: "Quien acompaña tu camino en la academia. Podés cambiarlo cuando quieras.",
+    tutorHint: "Quien acompaña tu camino en la academia. Lo define la administración.",
     tutorNone: "Sin educador(a) por ahora",
     noTutorsYet: "Todavía no hay educadores disponibles.",
     tutorSaved: "Educador(a) actualizado(a).",
     memberSince: (date) => `En la academia desde ${date}`,
+    plain: {
+      description: "Tus datos, tu cuenta y tus preferencias.",
+      tutorHint: "Quien acompaña tu camino. Lo define la administración.",
+      memberSince: (date) => `Cuenta creada el ${date}`,
+    },
     incompleteTitle: "Completá tu perfil",
     incompleteBody: "Falta el teléfono o la fecha de nacimiento. Ayuda al educador a contactarte.",
     incompleteCta: "Completar perfil",

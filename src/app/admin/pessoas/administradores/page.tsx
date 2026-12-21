@@ -5,6 +5,8 @@ import { PessoasScreen } from "@/components/painel/admin/pessoas-screen";
 import { isAdministrator } from "@/lib/academy/administrator";
 import { getSession } from "@/lib/academy/auth";
 
+export const metadata = { title: "Administradores" };
+
 export default async function AdminPessoasPage() {
   const session = await getSession();
   if (!session) {

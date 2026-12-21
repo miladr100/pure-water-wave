@@ -6,6 +6,9 @@ import { PainelShell } from "@/components/painel/painel-shell";
 import { Toaster } from "@/components/ui/sonner";
 import { getSession } from "@/lib/academy/auth";
 
+// Each page names itself in the tab; this is the rest of the title.
+export const metadata = { title: { template: "%s · Painel HJ Team", default: "Painel HJ Team" } };
+
 // The member's area of the HJ Team panel. The site's single Login is the
 // only door, so a visitor without a session is sent there.
 export default async function PainelLayout({ children }: { children: ReactNode }) {

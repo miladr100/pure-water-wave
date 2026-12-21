@@ -225,7 +225,18 @@ export type ExamResponse = {
   exam: StudentExam;
   result: AttemptResult | null;
   next: NextAfterPass;
+  // Absent means yes: the academy's activities can always be done again.
+  canRetake?: boolean;
+  // An exam that is sat once (the evaluations say so before the start).
+  singleAttempt?: boolean;
+  // What the exam is about, shown before the start (the evaluations have one).
+  description?: string;
+  sitting?: SittingInfo;
 };
+
+// Which of the person's sittings a result is, where there can be several
+// and only the best one counts (the evaluations).
+export type SittingInfo = { number: number; total: number; counting: number; countingPct: number };
 
 export type LessonQuestion = {
   id: string;

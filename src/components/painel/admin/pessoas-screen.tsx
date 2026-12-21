@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, Shield, ShieldOff, UserCheck, UserMinus } from "lucide-react";
+import { Eye, EyeOff, Search, Shield, ShieldOff, UserCheck, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -43,7 +43,7 @@ export function PessoasScreen({ papel }: { papel: Papel }) {
   const [busy, setBusy] = useState<string | null>(null);
   const isAdmin = Boolean(eu?.papeis.administrador);
 
-  async function setRole(row: PessoaRow, body: { educador?: boolean; administrador?: boolean }) {
+  async function setRole(row: PessoaRow, body: { educador?: boolean; administrador?: boolean; verTodos?: boolean }) {
     setBusy(row.id);
     try {
       const reply = await api<{ equipesLiberadas: number }>(`/api/admin/hj/pessoas/${row.id}/papeis`, { method: "POST", body });
@@ -169,6 +169,7 @@ export function PessoasScreen({ papel }: { papel: Papel }) {
                         {row.papeis.capitao ? <Chip tone="primary">Capitã(o)</Chip> : null}
                         {row.papeis.educador ? <Chip tone="mint">Educador(a)</Chip> : null}
                         {row.papeis.administrador ? <Chip tone="coral">Administrador(a)</Chip> : null}
+                        {row.papeis.educador && !row.papeis.administrador && row.verTodos ? <Chip tone="muted">{t.admin.seesEveryone}</Chip> : null}
                         {!row.papeis.capitao && !row.papeis.educador ? <Chip tone="muted">Membro</Chip> : null}
                       </span>
                     </td>
@@ -187,6 +188,12 @@ export function PessoasScreen({ papel }: { papel: Papel }) {
                               {t.admin.makeEducator}
                             </Button>
                           )}
+                          {row.papeis.educador && !row.papeis.administrador ? (
+                            <Button type="button" size="sm" variant="ghost" className="rounded-full" disabled={busy === row.id} onClick={() => void setRole(row, { verTodos: !row.verTodos })}>
+                              {row.verTodos ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              {row.verTodos ? t.admin.seeOwnMembers : t.admin.seeAllMembers}
+                            </Button>
+                          ) : null}
                           {row.papeis.educador ? (
                             row.papeis.administrador ? (
                               <Button type="button" size="sm" variant="ghost" className="rounded-full" disabled={busy === row.id || row.id === eu?.id} onClick={() => void setRole(row, { administrador: false })}>
